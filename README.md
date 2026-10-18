@@ -55,7 +55,7 @@ mvn clean install -Dskip.format.code=false
 The requirements for building from source are as follows
 
 - JDK 25+
-- Apache Maven 3
+- Apache Maven 4 (4.0.0-rc-7 or later)
 - Docker (if you want to run tests)
 
 The build itself is straightforward:
