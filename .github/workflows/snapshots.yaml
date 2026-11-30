@@ -45,9 +45,10 @@ jobs:
         name: Extract project version
         shell: bash
         run: |
+          # shellcheck disable=SC2016
           VERSION=$(mvn exec:exec -Dexec.executable='echo' -Dexec.args='${project.version}' --non-recursive -q)
           if [[ "$VERSION" == *"SNAPSHOT"* ]]; then
-             echo "snapshot=SNAPSHOT" >> $GITHUB_OUTPUT
+             echo "snapshot=SNAPSHOT" >> "$GITHUB_OUTPUT"
           fi
       - name: Ensure a clean state without stormcrawler artifacts
         if: steps.extract_version.outputs.snapshot == 'SNAPSHOT'
