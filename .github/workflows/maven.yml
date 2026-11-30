@@ -22,11 +22,17 @@ on:
       - main
     paths-ignore:
       - 'docs/**'
+      - '**/*.md'
+      - '.github/**'
+      - '!.github/workflows/maven.yml'
   pull_request:
     branches:
       - main
     paths-ignore:
       - 'docs/**'
+      - '**/*.md'
+      - '.github/**'
+      - '!.github/workflows/maven.yml'
 
 jobs:
   rat:
