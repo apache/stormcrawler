@@ -4,6 +4,7 @@
 [![license](https://img.shields.io/github/license/apache/stormcrawler.svg?maxAge=2592000?style=plastic)](http://www.apache.org/licenses/LICENSE-2.0)
 ![Build Status](https://github.com/apache/stormcrawler/actions/workflows/maven.yml/badge.svg)
 [![javadoc](https://javadoc.io/badge2/apache/stormcrawler-core/javadoc.svg)](https://javadoc.io/doc/org.apache.stormcrawler/stormcrawler-core/)
+[![CI CO2eq](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/apache/stormcrawler/badges/badge.json)](https://github.com/DigitalPebble/aspen)
 
 Apache StormCrawler is an open source collection of resources for building low-latency, scalable web crawlers on [Apache Storm](http://storm.apache.org/). It is provided under [Apache License](http://www.apache.org/licenses/LICENSE-2.0) and is written mostly in Java.
 
