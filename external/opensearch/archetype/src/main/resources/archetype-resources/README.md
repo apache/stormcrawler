@@ -3,12 +3,14 @@ Have a look at the code and resources and modify them to your heart's content.
 
 # Prerequisites
 
+<!-- #[[ -->
 ## Native
 You need to have Apache Storm installed, as well as a running instance of OpenSearch.
 
 ## Docker Compose
+<!-- ]]# -->
 
-We provide a simple `docker-compose.yaml` file to launch OpenSearch, Zookeeper, Storm Nimbus, Storm Supervisor, and the Storm UI.
+We provide a simple `docker-compose.yml` file to launch OpenSearch, Zookeeper, Storm Nimbus, Storm Supervisor, and the Storm UI.
 You may need to update `opensearch-conf.yaml` to reference the OpenSearch host configuration (Docker container name).
 
 # Compilation

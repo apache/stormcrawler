@@ -3,6 +3,7 @@ Have a look at the code and resources and modify them to your heart's content.
 
 You need to have Apache Storm (3.2.0) installed, as well as a running instance of Apache Solr (10.1.0).
 
+<!-- #[[ -->
 ## Generated resources
 
 ### Flux topologies
@@ -126,6 +127,7 @@ mvn clean package
 ```
 
 ## Running a topology
+<!-- ]]# -->
 
 The first step consists of creating a file _seeds.txt_ in the current directory and populating it with the URLs
 to be used as a starting point for the crawl, e.g.

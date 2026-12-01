@@ -89,3 +89,6 @@ services:
     environment:
       - 'OPENSEARCH_HOSTS=["http://opensearch-sc:9200"]'
       - "DISABLE_SECURITY_DASHBOARDS_PLUGIN=true" # disables security dashboards plugin in OpenSearch Dashboards
+
+volumes:
+  opensearch-sc-data:

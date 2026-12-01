@@ -57,6 +57,7 @@ under the License.
                 <include>README.md</include>
                 <include>*.flux</include>
                 <include>*.yaml</include>
+                <include>*.yml</include>
                 <include>*.sh</include>
             </includes>
         </fileSet>

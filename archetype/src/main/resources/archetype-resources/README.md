@@ -3,6 +3,7 @@ Have a look at the code and resources and modify them to your heart's content.
 
 # Prerequisites
 
+<!-- #[[ -->
 ## Native
 
 You need to install Apache Storm. The instructions on [setting up a Storm cluster](https://storm.apache.org/releases/3.2.0/Setting-up-a-Storm-cluster.html) should help.
@@ -14,8 +15,9 @@ docker run --rm --name frontier -p 7071:7071  crawlercommons/url-frontier
 ```
 
 ## Docker Compose
+<!-- ]]# -->
 
-We provide a simple `docker-compose.yaml` file to launch URLFrontier, Zookeeper, Storm Nimbus, Storm Supervisor, and the Storm UI.
+We provide a simple `docker-compose.yml` file to launch URLFrontier, Zookeeper, Storm Nimbus, Storm Supervisor, and the Storm UI.
 You may need to update `crawler-conf.yaml` to reference the URLFrontier host configuration (Docker container name).
 
 # Compilation
