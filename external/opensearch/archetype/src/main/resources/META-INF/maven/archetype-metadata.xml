@@ -57,7 +57,6 @@ under the License.
                 <include>README.md</include>
                 <include>*.flux</include>
                 <include>*.yaml</include>
-                <include>*.yml</include>
                 <include>*.sh</include>
             </includes>
         </fileSet>
@@ -66,6 +65,12 @@ under the License.
             <includes>
                 <include>*.sh</include>
                 <include>*.ndjson</include>
+            </includes>
+        </fileSet>
+        <fileSet filtered="false" encoding="UTF-8">
+            <directory></directory>
+            <includes>
+                <include>docker-compose.yml</include>
             </includes>
         </fileSet>
     </fileSets>

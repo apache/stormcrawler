@@ -53,6 +53,11 @@ under the License.
                 <include>crawler-conf.yaml</include>
                 <include>crawler.flux</include>
                 <include>README.md</include>
+            </includes>
+        </fileSet>
+        <fileSet filtered="false" encoding="UTF-8">
+            <directory></directory>
+            <includes>
                 <include>docker-compose.yml</include>
             </includes>
         </fileSet>
