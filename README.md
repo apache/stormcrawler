@@ -66,6 +66,23 @@ mvn clean install
 
 Note: We use some **binary files** for testing advanced crawler functionality. These files are located exclusively in the `src/test` directories of the respective modules.
 
+### Reproducible builds
+
+The build is [reproducible](https://maven.apache.org/guides/mini/guide-reproducible-builds.html): two builds of the same commit give the same files, byte for byte, including the source release. Use the same major version of the JDK as the first build; it is recorded in the `Build-Jdk-Spec` entry of the jar manifests.
+
+To check a build against a first one of the same commit:
+
+```
+mvn clean install -Papache-release -Dgpg.skip -DskipTests
+mvn clean verify artifact:compare -Papache-release -Dgpg.skip -DskipTests
+```
+
+To check a release, check out its tag and compare with the artifacts on Maven Central:
+
+```
+mvn clean verify artifact:compare -Papache-release -Dgpg.skip -DskipTests -Dreference.repo=central
+```
+
 ## Thanks
 
 ![alt tag](https://www.yourkit.com/images/yklogo.png)
