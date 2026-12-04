@@ -47,6 +47,9 @@ under the License.
                                 <toc />
                                 <linkcss>false</linkcss>
                                 <icons>font</icons>
+                                <!-- "Last updated" in the footer of every page, which would otherwise be the
+                                     time of the build: see "Reproducible builds" in README.md -->
+                                <docdatetime>${project.build.outputTimestamp}</docdatetime>
                             </attributes>
                         </configuration>
                     </execution>

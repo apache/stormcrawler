@@ -162,6 +162,12 @@ under the License.
                     <version>3.5.1</version>
                 </plugin>
                 <plugin>
+                    <!-- checks that the build is reproducible, see "Reproducible builds" in README.md -->
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-artifact-plugin</artifactId>
+                    <version>3.7.0</version>
+                </plugin>
+                <plugin>
                     <groupId>org.codehaus.mojo</groupId>
                     <artifactId>license-maven-plugin</artifactId>
                     <version>${maven.mojo.license.plugin}</version>

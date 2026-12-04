@@ -1,7 +1,18 @@
+# Text files are checked out with LF on every platform, so that the source release has the
+# same content wherever it is built.
+* text=auto eol=lf
+
 *.java text eol=lf
 *.txt text eol=lf
 *.xml text eol=lf
 *.json text eol=lf
+
+# binary files, left untouched
+*.gz binary
+*.p12 binary
+*.docx binary
+*.jpg binary
+*.pdf binary
 
 *.html linguist-vendored
 *.flux linguist-vendored
