@@ -69,6 +69,9 @@ jobs:
       - name: Check that the build is reproducible
         run: |
           mvn -B --no-transfer-progress install -Papache-release -Dgpg.skip -DskipTests
+          # both builds share the checkout: give the sources of the docs a new modification time,
+          # so that a timestamp taken from it (as Asciidoctor does for "Last updated") is found too
+          find docs/src -type f -exec touch {} +
           mvn -B --no-transfer-progress clean verify artifact:compare -Papache-release -Dgpg.skip -DskipTests
 
   build:
