@@ -89,7 +89,7 @@ under the License.
         <netty.version>4.2.21.Final</netty.version>
         <git-code-format-maven-plugin.version>6.2</git-code-format-maven-plugin.version>
         <testcontainers.version>1.21.4</testcontainers.version>
-        <awaitility.version>4.3.0</awaitility.version>
+        <awaitility.version>4.4.0</awaitility.version>
         <maven.mojo.license.plugin>2.10.0</maven.mojo.license.plugin>
         <checkstyle-maven-plugin.version>3.6.0</checkstyle-maven-plugin.version>
         <checkstyle.version>14.4.0</checkstyle.version>
