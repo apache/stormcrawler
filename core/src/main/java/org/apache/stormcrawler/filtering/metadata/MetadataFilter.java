@@ -121,14 +121,13 @@ public class MetadataFilter extends URLFilter {
             paramNode
                     .get(FILTERS_KEY)
                     .fields()
-                    .forEachRemaining(
-                            entry -> {
-                                String key = entry.getKey();
-                                if (!key.startsWith(COMPLEX_FILTERING_KEY_PREFIX)) {
-                                    String value = entry.getValue().asText();
-                                    filters.addFilter(key, value);
-                                }
-                            });
+                    .forEachRemaining(entry -> {
+                        String key = entry.getKey();
+                        if (!key.startsWith(COMPLEX_FILTERING_KEY_PREFIX)) {
+                            String value = entry.getValue().asText();
+                            filters.addFilter(key, value);
+                        }
+                    });
             Iterator<String> fieldNames = paramNode.get(FILTERS_KEY).fieldNames();
             while (fieldNames.hasNext()) {
                 String fieldName = fieldNames.next();

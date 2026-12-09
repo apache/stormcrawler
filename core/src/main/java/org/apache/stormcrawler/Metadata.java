@@ -81,10 +81,9 @@ public class Metadata {
         }
 
         Map<String, String[]> ma = m.asMap();
-        ma.forEach(
-                (k, v) -> {
-                    setValues(prefix + k, v);
-                });
+        ma.forEach((k, v) -> {
+            setValues(prefix + k, v);
+        });
     }
 
     /**

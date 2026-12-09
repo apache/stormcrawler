@@ -129,13 +129,9 @@ class JSoupParserBoltTest extends ParsingTester {
         try (MockedStatic<CharsetIdentification> detection =
                 Mockito.mockStatic(CharsetIdentification.class)) {
             detection
-                    .when(
-                            () ->
-                                    CharsetIdentification.getCharset(
-                                            Mockito.any(),
-                                            Mockito.any(),
-                                            Mockito.anyInt(),
-                                            Mockito.any()))
+                    .when(() ->
+                            CharsetIdentification.getCharset(
+                                    Mockito.any(), Mockito.any(), Mockito.anyInt(), Mockito.any()))
                     .thenThrow(new StackOverflowError());
             parse("https://stormcrawler.apache.org", "stormcrawler.apache.org.html");
         }
@@ -252,10 +248,9 @@ class JSoupParserBoltTest extends ParsingTester {
         Assertions.assertEquals(2, statusTuples.size());
         Assertions.assertTrue(
                 statusTuples.stream()
-                        .anyMatch(
-                                t ->
-                                        t.get(0).equals("http://www.somesite.com/site")
-                                                && t.get(2) == Status.DISCOVERED));
+                        .anyMatch(t ->
+                                t.get(0).equals("http://www.somesite.com/site")
+                                        && t.get(2) == Status.DISCOVERED));
     }
 
     @Test

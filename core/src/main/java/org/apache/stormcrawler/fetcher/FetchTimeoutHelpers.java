@@ -187,19 +187,18 @@ public final class FetchTimeoutHelpers {
         final Future<T> future;
         try {
             future =
-                    helpers.submit(
-                            () -> {
-                                if (!handoff.startedByHelper()) {
-                                    // abandoned at the deadline before it ran: the caller has
-                                    // released the permit and is not waiting for a result
-                                    return null;
-                                }
-                                try {
-                                    return call.call();
-                                } finally {
-                                    permits.release();
-                                }
-                            });
+                    helpers.submit(() -> {
+                        if (!handoff.startedByHelper()) {
+                            // abandoned at the deadline before it ran: the caller has
+                            // released the permit and is not waiting for a result
+                            return null;
+                        }
+                        try {
+                            return call.call();
+                        } finally {
+                            permits.release();
+                        }
+                    });
         } catch (RejectedExecutionException e) {
             // shut down
             permits.release();

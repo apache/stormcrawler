@@ -66,13 +66,12 @@ class WARCHdfsBoltTest {
         // create directory for WARC files and cleanup
         Files.createDirectories(warcDir);
         Files.walk(warcDir)
-                .forEach(
-                        t -> {
-                            try {
-                                Files.delete(t);
-                            } catch (IOException e) {
-                            }
-                        });
+                .forEach(t -> {
+                    try {
+                        Files.delete(t);
+                    } catch (IOException e) {
+                    }
+                });
         bolt = makeBolt();
         // configure RawLocalFileSystem so that WARC files are immediately flushed
         bolt.withConfigKey("warc");

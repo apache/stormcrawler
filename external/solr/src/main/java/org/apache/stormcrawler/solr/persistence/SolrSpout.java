@@ -186,14 +186,13 @@ public class SolrSpout extends AbstractQueryingSpout {
         QueryRequest queryRequest = new QueryRequest(query);
         CompletableFuture<QueryResponse> future = connection.requestAsync(queryRequest);
 
-        future.whenComplete(
-                (futureResponse, throwable) -> {
-                    if (throwable != null) {
-                        LOG.error("Exception while querying Solr", throwable);
-                    } else {
-                        handleSuccess(futureResponse);
-                    }
-                });
+        future.whenComplete((futureResponse, throwable) -> {
+            if (throwable != null) {
+                LOG.error("Exception while querying Solr", throwable);
+            } else {
+                handleSuccess(futureResponse);
+            }
+        });
     }
 
     protected void handleSuccess(QueryResponse response) {

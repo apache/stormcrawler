@@ -172,14 +172,11 @@ public class Spout extends AbstractQueryingSpout {
                     public void onNext(URLInfo item) {
                         Metadata m = new Metadata();
                         item.getMetadataMap()
-                                .forEach(
-                                        (k, v) -> {
-                                            for (int index = 0;
-                                                    index < v.getValuesCount();
-                                                    index++) {
-                                                m.addValue(k, v.getValues(index));
-                                            }
-                                        });
+                                .forEach((k, v) -> {
+                                    for (int index = 0; index < v.getValuesCount(); index++) {
+                                        m.addValue(k, v.getValues(index));
+                                    }
+                                });
                         buffer.add(item.getUrl(), m, item.getKey());
                         counter.addAndGet(1);
                     }

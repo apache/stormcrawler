@@ -251,12 +251,11 @@ public class StatusUpdaterBenchmark {
 
         // reports the throughput at regular intervals, as the URLFrontier client does
         ScheduledExecutorService reporter =
-                Executors.newSingleThreadScheduledExecutor(
-                        r -> {
-                            Thread t = new Thread(r, "StatusUpdaterBenchmark-reporter");
-                            t.setDaemon(true);
-                            return t;
-                        });
+                Executors.newSingleThreadScheduledExecutor(r -> {
+                    Thread t = new Thread(r, "StatusUpdaterBenchmark-reporter");
+                    t.setDaemon(true);
+                    return t;
+                });
         AtomicLong lastAcked = new AtomicLong();
         AtomicLong lastReport = new AtomicLong(start);
         reporter.scheduleAtFixedRate(

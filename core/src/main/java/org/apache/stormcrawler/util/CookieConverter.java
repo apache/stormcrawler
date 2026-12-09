@@ -54,17 +54,15 @@ public class CookieConverter {
     private static final Date COOKIE_DATE_PIVOT = Date.from(Instant.parse("2000-01-01T00:00:00Z"));
 
     private static final ThreadLocal<SimpleDateFormat[]> COOKIE_DATE_FORMATS =
-            ThreadLocal.withInitial(
-                    () -> {
-                        SimpleDateFormat[] formats =
-                                new SimpleDateFormat[COOKIE_DATE_PATTERNS.length];
-                        for (int i = 0; i < COOKIE_DATE_PATTERNS.length; i++) {
-                            formats[i] = new SimpleDateFormat(COOKIE_DATE_PATTERNS[i], Locale.US);
-                            formats[i].setTimeZone(TimeZone.getTimeZone("GMT"));
-                            formats[i].set2DigitYearStart(COOKIE_DATE_PIVOT);
-                        }
-                        return formats;
-                    });
+            ThreadLocal.withInitial(() -> {
+                SimpleDateFormat[] formats = new SimpleDateFormat[COOKIE_DATE_PATTERNS.length];
+                for (int i = 0; i < COOKIE_DATE_PATTERNS.length; i++) {
+                    formats[i] = new SimpleDateFormat(COOKIE_DATE_PATTERNS[i], Locale.US);
+                    formats[i].setTimeZone(TimeZone.getTimeZone("GMT"));
+                    formats[i].set2DigitYearStart(COOKIE_DATE_PIVOT);
+                }
+                return formats;
+            });
 
     /**
      * Get a list of cookies based on the cookies string taken from response header and the target

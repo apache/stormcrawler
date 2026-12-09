@@ -234,16 +234,15 @@ public class SolrConnection {
 
         lbAsyncSolrClient
                 .requestAsync(req)
-                .whenComplete(
-                        (response, throwable) -> {
-                            if (throwable != null) {
-                                LOG.error("Exception caught while updating", throwable);
-                                // The request failed => add the batch back to the pending updates
-                                synchronized (lock) {
-                                    waitingUpdates.addAll(batch);
-                                }
-                            }
-                        });
+                .whenComplete((response, throwable) -> {
+                    if (throwable != null) {
+                        LOG.error("Exception caught while updating", throwable);
+                        // The request failed => add the batch back to the pending updates
+                        synchronized (lock) {
+                            waitingUpdates.addAll(batch);
+                        }
+                    }
+                });
     }
 
     private Slice getSlice(SolrInputDocument doc, DocCollection col) {
@@ -332,21 +331,19 @@ public class SolrConnection {
 
             return lbAsyncSolrClient
                     .requestAsync(req)
-                    .thenApply(
-                            rsp -> {
-                                QueryResponse qr = new QueryResponse();
-                                qr.setResponse(rsp.getResponse());
-                                return qr;
-                            });
+                    .thenApply(rsp -> {
+                        QueryResponse qr = new QueryResponse();
+                        qr.setResponse(rsp.getResponse());
+                        return qr;
+                    });
         } else {
             return ((HttpJettySolrClient) client)
                     .requestAsync(request)
-                    .thenApply(
-                            resp -> {
-                                QueryResponse qr = new QueryResponse();
-                                qr.setResponse(resp);
-                                return qr;
-                            });
+                    .thenApply(resp -> {
+                        QueryResponse qr = new QueryResponse();
+                        qr.setResponse(resp);
+                        return qr;
+                    });
         }
     }
 

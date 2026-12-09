@@ -209,23 +209,21 @@ class AsyncBulkProcessorTest {
         OpenSearchAsyncClient client = mock(OpenSearchAsyncClient.class);
         stubMapper(client);
         when(client.bulk(any(BulkRequest.class)))
-                .thenAnswer(
-                        invocation -> {
-                            int current = concurrentCalls.incrementAndGet();
-                            maxConcurrent.updateAndGet(prev -> Math.max(prev, current));
-                            return CompletableFuture.supplyAsync(
-                                    () -> {
-                                        // simulate some work
-                                        try {
-                                            Thread.sleep(200);
-                                        } catch (InterruptedException e) {
-                                            Thread.currentThread().interrupt();
-                                        }
-                                        concurrentCalls.decrementAndGet();
-                                        allDone.countDown();
-                                        return emptyBulkResponse();
-                                    });
-                        });
+                .thenAnswer(invocation -> {
+                    int current = concurrentCalls.incrementAndGet();
+                    maxConcurrent.updateAndGet(prev -> Math.max(prev, current));
+                    return CompletableFuture.supplyAsync(() -> {
+                        // simulate some work
+                        try {
+                            Thread.sleep(200);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                        concurrentCalls.decrementAndGet();
+                        allDone.countDown();
+                        return emptyBulkResponse();
+                    });
+                });
 
         AsyncBulkProcessor.Listener listener =
                 new AsyncBulkProcessor.Listener() {
