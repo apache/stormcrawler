@@ -87,10 +87,9 @@ public class TestUtil {
         when(context.registerCounter(anyString()))
                 .thenAnswer(invocation -> new com.codahale.metrics.Counter());
         when(context.registerHistogram(anyString()))
-                .thenAnswer(
-                        invocation ->
-                                new com.codahale.metrics.Histogram(
-                                        new com.codahale.metrics.ExponentiallyDecayingReservoir()));
+                .thenAnswer(invocation ->
+                        new com.codahale.metrics.Histogram(
+                                new com.codahale.metrics.ExponentiallyDecayingReservoir()));
         when(context.registerMeter(anyString()))
                 .thenAnswer(invocation -> new com.codahale.metrics.Meter());
         when(context.registerGauge(anyString(), any(com.codahale.metrics.Gauge.class)))

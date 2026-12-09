@@ -314,31 +314,26 @@ public class HttpProtocol extends AbstractHttpProtocol {
             try {
                 try (Page page = context.newPage()) {
 
-                    page.onResponse(
-                            response -> {
-                                // make sure that this applies to the main page
-                                if (response.url().equals(url)) {
-                                    // redirection?
-                                    if (Status.REDIRECTION.equals(
-                                            Status.fromHTTPCode(response.status()))) {
-                                        status.set(response.status());
-                                        response.allHeaders()
-                                                .forEach(
-                                                        (k, v) -> {
-                                                            addResponseHeader(
-                                                                    responseMetaData, k, v, url);
-                                                        });
-                                        recordCookieOrigin(responseMetaData, url);
-                                        storeVerbatimHeaders(response, responseMetaData);
-                                    }
-                                }
-                            });
+                    page.onResponse(response -> {
+                        // make sure that this applies to the main page
+                        if (response.url().equals(url)) {
+                            // redirection?
+                            if (Status.REDIRECTION.equals(Status.fromHTTPCode(response.status()))) {
+                                status.set(response.status());
+                                response.allHeaders()
+                                        .forEach((k, v) -> {
+                                            addResponseHeader(responseMetaData, k, v, url);
+                                        });
+                                recordCookieOrigin(responseMetaData, url);
+                                storeVerbatimHeaders(response, responseMetaData);
+                            }
+                        }
+                    });
 
-                    page.onPageError(
-                            handler -> {
-                                // this applies to any resource - not just the main page
-                                LOG.debug("Error when loading {} {}", url, handler);
-                            });
+                    page.onPageError(handler -> {
+                        // this applies to any resource - not just the main page
+                        LOG.debug("Error when loading {} {}", url, handler);
+                    });
 
                     // NOTE: The handler will only be called for the first url if the
                     // response is a redirect.
@@ -370,10 +365,9 @@ public class HttpProtocol extends AbstractHttpProtocol {
                     // a redirection
                     if (status.get() == -1) {
                         response.allHeaders()
-                                .forEach(
-                                        (k, v) -> {
-                                            addResponseHeader(responseMetaData, k, v, url);
-                                        });
+                                .forEach((k, v) -> {
+                                    addResponseHeader(responseMetaData, k, v, url);
+                                });
                         recordCookieOrigin(responseMetaData, url);
                         storeVerbatimHeaders(response, responseMetaData);
 

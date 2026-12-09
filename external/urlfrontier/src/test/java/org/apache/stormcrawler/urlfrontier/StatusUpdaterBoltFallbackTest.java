@@ -90,13 +90,9 @@ class StatusUpdaterBoltFallbackTest {
     private boolean isAcked(String url, long timeoutSeconds) {
         try {
             await().atMost(timeoutSeconds, TimeUnit.SECONDS)
-                    .until(
-                            () ->
-                                    output.getAckedTuples().stream()
-                                            .anyMatch(
-                                                    tuple ->
-                                                            tuple.getStringByField("url")
-                                                                    .equals(url)));
+                    .until(() ->
+                            output.getAckedTuples().stream()
+                                    .anyMatch(tuple -> tuple.getStringByField("url").equals(url)));
             return true;
         } catch (Exception e) {
             return false;

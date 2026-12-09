@@ -138,12 +138,11 @@ class SpoutTest extends SolrContainerTest {
         when(tuple.getValueByField("metadata")).thenReturn(metadata);
         bolt.execute(tuple);
 
-        return executorService.submit(
-                () -> {
-                    await().atMost(30, TimeUnit.SECONDS)
-                            .until(() -> boltOutput.getAckedTuples().size() > 0);
-                    return boltOutput.getAckedTuples().size();
-                });
+        return executorService.submit(() -> {
+            await().atMost(30, TimeUnit.SECONDS)
+                    .until(() -> boltOutput.getAckedTuples().size() > 0);
+            return boltOutput.getAckedTuples().size();
+        });
     }
 
     /**

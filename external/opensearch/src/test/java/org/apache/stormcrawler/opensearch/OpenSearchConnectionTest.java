@@ -93,16 +93,15 @@ class OpenSearchConnectionTest {
             // accepts the connections and never answers, so each request keeps its connection
             final List<Socket> accepted = new CopyOnWriteArrayList<>();
             final Thread acceptor =
-                    new Thread(
-                            () -> {
-                                try {
-                                    while (true) {
-                                        accepted.add(server.accept());
-                                    }
-                                } catch (IOException e) {
-                                    // server closed
-                                }
-                            });
+                    new Thread(() -> {
+                        try {
+                            while (true) {
+                                accepted.add(server.accept());
+                            }
+                        } catch (IOException e) {
+                            // server closed
+                        }
+                    });
             acceptor.setDaemon(true);
             acceptor.start();
 
@@ -113,14 +112,13 @@ class OpenSearchConnectionTest {
             final ExecutorService requests = Executors.newFixedThreadPool(12);
             try {
                 for (int i = 0; i < 12; i++) {
-                    requests.submit(
-                            () ->
-                                    client.generic()
-                                            .execute(
-                                                    Requests.builder()
-                                                            .endpoint("/")
-                                                            .method("GET")
-                                                            .build()));
+                    requests.submit(() ->
+                            client.generic()
+                                    .execute(
+                                            Requests.builder()
+                                                    .endpoint("/")
+                                                    .method("GET")
+                                                    .build()));
                 }
                 await().during(Duration.ofMillis(300))
                         .atMost(Duration.ofSeconds(5))

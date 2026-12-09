@@ -168,26 +168,24 @@ class HostURLFilterTest {
             for (int t = 0; t < threads; t++) {
                 final String host = "host" + t + ".example.com";
                 results.add(
-                        executor.submit(
-                                () -> {
-                                    final URL sourceURL = URLUtil.toURL("http://" + host + "/");
-                                    final Metadata metadata = new Metadata();
-                                    start.await();
-                                    for (int i = 0; i < iterations; i++) {
-                                        final String sameHost = "http://" + host + "/page" + i;
-                                        if (!sameHost.equals(
-                                                filter.filter(sourceURL, metadata, sameHost))) {
-                                            return "dropped a URL on its own host: " + sameHost;
-                                        }
-                                        final String otherHost =
-                                                "http://elsewhere.example.org/page" + i;
-                                        if (filter.filter(sourceURL, metadata, otherHost) != null) {
-                                            return "admitted a URL outside the source host, source "
-                                                    + sourceURL;
-                                        }
-                                    }
-                                    return null;
-                                }));
+                        executor.submit(() -> {
+                            final URL sourceURL = URLUtil.toURL("http://" + host + "/");
+                            final Metadata metadata = new Metadata();
+                            start.await();
+                            for (int i = 0; i < iterations; i++) {
+                                final String sameHost = "http://" + host + "/page" + i;
+                                if (!sameHost.equals(
+                                        filter.filter(sourceURL, metadata, sameHost))) {
+                                    return "dropped a URL on its own host: " + sameHost;
+                                }
+                                final String otherHost = "http://elsewhere.example.org/page" + i;
+                                if (filter.filter(sourceURL, metadata, otherHost) != null) {
+                                    return "admitted a URL outside the source host, source "
+                                            + sourceURL;
+                                }
+                            }
+                            return null;
+                        }));
             }
             start.countDown();
             for (Future<String> result : results) {

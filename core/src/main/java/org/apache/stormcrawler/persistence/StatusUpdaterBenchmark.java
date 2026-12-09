@@ -259,12 +259,11 @@ public class StatusUpdaterBenchmark {
 
         // reports the throughput at regular intervals, as the URLFrontier client does
         ScheduledExecutorService reporter =
-                Executors.newSingleThreadScheduledExecutor(
-                        r -> {
-                            Thread t = new Thread(r, "StatusUpdaterBenchmark-reporter");
-                            t.setDaemon(true);
-                            return t;
-                        });
+                Executors.newSingleThreadScheduledExecutor(r -> {
+                    Thread t = new Thread(r, "StatusUpdaterBenchmark-reporter");
+                    t.setDaemon(true);
+                    return t;
+                });
         AtomicLong lastAcked = new AtomicLong();
         AtomicLong lastReport = new AtomicLong(start);
         reporter.scheduleAtFixedRate(
@@ -535,13 +534,12 @@ public class StatusUpdaterBenchmark {
                     // the refetch date of a known item is kept instead of being scheduled
                     if (item.status() != Status.DISCOVERED) {
                         item.nextFetch()
-                                .ifPresent(
-                                        date ->
-                                                item.metadata()
-                                                        .setValue(
-                                                                AbstractStatusUpdaterBolt
-                                                                        .AS_IS_NEXTFETCHDATE_METADATA,
-                                                                date.toInstant().toString()));
+                                .ifPresent(date ->
+                                        item.metadata()
+                                                .setValue(
+                                                        AbstractStatusUpdaterBolt
+                                                                .AS_IS_NEXTFETCHDATE_METADATA,
+                                                        date.toInstant().toString()));
                     }
                     Tuple tuple =
                             new TupleImpl(

@@ -425,28 +425,26 @@ public class HttpProtocol extends AbstractHttpProtocol {
         // getProtocolOutput only filters the initial request, the redirect follower copies
         // the headers onto the next hop without re-checking. Registered before the
         // HTTPHeadersInterceptor so that the request headers it records are the ones sent.
-        builder.addNetworkInterceptor(
-                chain -> {
-                    Request hop = chain.request();
-                    if (!credentialsAllowed(hop.url())) {
-                        // the proxy authenticator's header is read by the proxy on a cleartext
-                        // hop, anywhere else Proxy-Authorization reaches the crawled server
-                        final boolean forProxy =
-                                hop.tag(ProxyAuthenticated.class) != null && !hop.url().isHttps();
-                        Request.Builder stripped = hop.newBuilder();
-                        for (String name : new HashSet<>(hop.headers().names())) {
-                            if (forProxy
-                                    && HttpHeaders.PROXY_AUTHORIZATION.equalsIgnoreCase(name)) {
-                                continue;
-                            }
-                            if (isCredentialHeader(name)) {
-                                stripped.removeHeader(name);
-                            }
-                        }
-                        hop = stripped.build();
+        builder.addNetworkInterceptor(chain -> {
+            Request hop = chain.request();
+            if (!credentialsAllowed(hop.url())) {
+                // the proxy authenticator's header is read by the proxy on a cleartext
+                // hop, anywhere else Proxy-Authorization reaches the crawled server
+                final boolean forProxy =
+                        hop.tag(ProxyAuthenticated.class) != null && !hop.url().isHttps();
+                Request.Builder stripped = hop.newBuilder();
+                for (String name : new HashSet<>(hop.headers().names())) {
+                    if (forProxy && HttpHeaders.PROXY_AUTHORIZATION.equalsIgnoreCase(name)) {
+                        continue;
                     }
-                    return chain.proceed(hop);
-                });
+                    if (isCredentialHeader(name)) {
+                        stripped.removeHeader(name);
+                    }
+                }
+                hop = stripped.build();
+            }
+            return chain.proceed(hop);
+        });
 
         if (storeHttpHeaders) {
             builder.addNetworkInterceptor(new HTTPHeadersInterceptor());
@@ -703,19 +701,15 @@ public class HttpProtocol extends AbstractHttpProtocol {
                     if (StringUtils.isNotBlank(prox.getUsername())) {
                         // authenticates against the proxy, not the crawled server,
                         // so it is sent whatever credentialsAllowed decides
-                        localBuilder.proxyAuthenticator(
-                                (Route route, Response response) -> {
-                                    String credential =
-                                            Credentials.basic(
-                                                    prox.getUsername(), prox.getPassword());
-                                    return response.request()
-                                            .newBuilder()
-                                            .header(HttpHeaders.PROXY_AUTHORIZATION, credential)
-                                            .tag(
-                                                    ProxyAuthenticated.class,
-                                                    ProxyAuthenticated.INSTANCE)
-                                            .build();
-                                });
+                        localBuilder.proxyAuthenticator((Route route, Response response) -> {
+                            String credential =
+                                    Credentials.basic(prox.getUsername(), prox.getPassword());
+                            return response.request()
+                                    .newBuilder()
+                                    .header(HttpHeaders.PROXY_AUTHORIZATION, credential)
+                                    .tag(ProxyAuthenticated.class, ProxyAuthenticated.INSTANCE)
+                                    .build();
+                        });
                     }
 
                     // save start time for debugging speed impact of client build
@@ -741,10 +735,9 @@ public class HttpProtocol extends AbstractHttpProtocol {
                 !credentialRequestHeaders.isEmpty() && isListedHost(customCredentialHosts, url);
 
         final Builder rb = new Request.Builder().url(url);
-        customRequestHeaders.forEach(
-                (k) -> {
-                    rb.header(k.getKey(), k.getValue());
-                });
+        customRequestHeaders.forEach(k -> {
+            rb.header(k.getKey(), k.getValue());
+        });
         if (sendCredentials) {
             if (basicAuthForHost) {
                 // set first so that an Authorization in http.custom.headers still replaces it on
@@ -752,10 +745,9 @@ public class HttpProtocol extends AbstractHttpProtocol {
                 rb.header(HttpHeaders.AUTHORIZATION, basicAuthorization);
             }
             if (customCredentialsForHost) {
-                credentialRequestHeaders.forEach(
-                        (k) -> {
-                            rb.header(k.getKey(), k.getValue());
-                        });
+                credentialRequestHeaders.forEach(k -> {
+                    rb.header(k.getKey(), k.getValue());
+                });
             }
         } else if ((basicAuthForHost || customCredentialsForHost)
                 && withheldRequestHeadersLogged.compareAndSet(false, true)) {

@@ -108,10 +108,8 @@ abstract class AbstractFetcherBoltTest {
         when(tuple.getValueByField("metadata")).thenReturn(null);
         bolt.execute(tuple);
         await().atMost(30, TimeUnit.SECONDS)
-                .until(
-                        () ->
-                                output.getAckedTuples().size() > 0
-                                        || output.getFailedTuples().size() > 0);
+                .until(() ->
+                        output.getAckedTuples().size() > 0 || output.getFailedTuples().size() > 0);
         Assertions.assertEquals(List.of(tuple), output.getAckedTuples());
         Assertions.assertEquals(0, output.getFailedTuples().size());
         List<List<Object>> statusTuples = output.getEmitted(Constants.StatusStreamName);
@@ -547,10 +545,9 @@ abstract class AbstractFetcherBoltTest {
 
         // the ack or fail comes last, after everything the bolt emits for the tuple
         await().atMost(30, TimeUnit.SECONDS)
-                .until(
-                        () ->
-                                output.getAckedTuples().contains(tuple)
-                                        || output.getFailedTuples().contains(tuple));
+                .until(() ->
+                        output.getAckedTuples().contains(tuple)
+                                || output.getFailedTuples().contains(tuple));
         Assertions.assertFalse(output.getFailedTuples().contains(tuple), "tuple failed");
         return output;
     }

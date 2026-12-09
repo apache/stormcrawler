@@ -126,12 +126,11 @@ public abstract class AbstractSpout extends AbstractQueryingSpout {
                         + "-"
                         + context.getThisTaskIndex();
         queryExecutor =
-                Executors.newSingleThreadExecutor(
-                        r -> {
-                            Thread t = new Thread(r, executorName);
-                            t.setDaemon(true);
-                            return t;
-                        });
+                Executors.newSingleThreadExecutor(r -> {
+                    Thread t = new Thread(r, executorName);
+                    t.setDaemon(true);
+                    return t;
+                });
 
         indexName = ConfUtils.getString(stormConf, OSStatusIndexNameParamName, "status");
 

@@ -166,14 +166,13 @@ public class IndexerBolt extends AbstractIndexerBolt {
 
             // a label from a glob mapping is a metadata key, so drop it before it reaches the
             // statement unless it is a plain identifier
-            keys.removeIf(
-                    k -> {
-                        if (configuredLabels.contains(k) || isValidColumnName(k)) {
-                            return false;
-                        }
-                        reportUnusableLabel(k);
-                        return true;
-                    });
+            keys.removeIf(k -> {
+                if (configuredLabels.contains(k) || isValidColumnName(k)) {
+                    return false;
+                }
+                reportUnusableLabel(k);
+                return true;
+            });
 
             String query = buildQuery(keys);
 
@@ -275,10 +274,10 @@ public class IndexerBolt extends AbstractIndexerBolt {
         return String.format(
                 Locale.ROOT,
                 """
-                            INSERT INTO %s (%s%s)
-                            VALUES (?%s)
-                            ON DUPLICATE KEY UPDATE %s
-                            """,
+                INSERT INTO %s (%s%s)
+                VALUES (?%s)
+                ON DUPLICATE KEY UPDATE %s
+                """,
                 tableName,
                 fieldNameForURL(),
                 columns.isEmpty() ? "" : ", " + columns,
