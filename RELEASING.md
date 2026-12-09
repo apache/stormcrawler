@@ -170,6 +170,9 @@ When you add an exclusion to the `rat` profile in `pom.xml`, add the same patter
 ##### Stage the release candidate
 
 Take the `apache-stormcrawler-VERSION-source-release*` files (`.tar.gz`, `.zip` and their `.asc` and `.sha512`) from `stormcrawler/target/`.
+These are the files staged in Nexus as `stormcrawler-VERSION-source-release*`, so the source release in ATR or `dist/dev` and the one
+on Maven Central are the same file: compare the SHA-512 checksums of both before starting the vote. The build is reproducible (see
+"Reproducible builds" in `README.md`), so a source release built again from the tag must give the same checksums too.
 Add the file name to the `sha512` files, as this is not done by Maven:
 
 ```bash
