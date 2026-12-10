@@ -21,11 +21,13 @@ config:
   # Solr spout and persistence bolt
   solr.status.url: "http://localhost:8983/solr/status"
   solr.status.bucket.field: host
-  # 3 means one hit plus one expansion, i.e. 2 URLs per bucket, matching the OpenSearch archetype
-  solr.status.bucket.maxsize: 3
+  # bucket.maxsize minus one is the number of hosts (groups) per query:
+  # 51 with the decrement gives 50 hosts, matching opensearch.status.max.buckets
+  solr.status.bucket.maxsize: 51
   solr.status.metadata.prefix: metadata
-  # comparable to opensearch.status.max.buckets: 50 in the OpenSearch archetype
-  solr.status.max.results: 50
+  # max.results is the group.limit, i.e. URLs per host: 2 matches
+  # opensearch.status.max.urls.per.bucket
+  solr.status.max.results: 2
 
   # the routing is done on the value of 'partition.url.mode'
   solr.status.routing.fieldname: "key"
