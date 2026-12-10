@@ -17,6 +17,7 @@
 
 package org.apache.stormcrawler.persistence;
 
+import com.codahale.metrics.Counter;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
@@ -61,6 +62,7 @@ import org.apache.storm.tuple.TupleImpl;
 import org.apache.storm.tuple.Values;
 import org.apache.storm.utils.Utils;
 import org.apache.stormcrawler.Metadata;
+import org.apache.stormcrawler.metrics.CrawlerMetrics;
 import org.apache.stormcrawler.util.ConfUtils;
 
 /**
@@ -71,10 +73,12 @@ import org.apache.stormcrawler.util.ConfUtils;
  * are printed every minute and at the end; only the warnings and errors are logged so that they
  * stay readable.
  *
- * <p>The URLs are passed directly to the {@code store} method of the bolt instead of {@code
- * execute}, so that only the storage is measured, without the effect of the cache of discovered
- * URLs, of the scheduling or of the filtering of the metadata done by {@link
- * AbstractStatusUpdaterBolt}. The cache is disabled whatever the configuration says.
+ * <p>The URLs are passed to the {@code execute} method of the bolt, as they would be in a topology,
+ * so that the measure includes what {@link AbstractStatusUpdaterBolt} does before storing them: the
+ * lookup of the discovered URLs in the cache, the scheduling and the filtering of the metadata. The
+ * cache is configured as for a crawl, with {@code status.updater.use.cache} and {@code
+ * status.updater.cache.spec}; the number of hits and misses is printed at the end. Disabling the
+ * cache measures the storage on its own.
  *
  * <p>Running several instances shows what a topology with a higher parallelism for the status
  * updater would get. As Storm would give each of them its own executor, every instance has its own
@@ -87,12 +91,13 @@ import org.apache.stormcrawler.util.ConfUtils;
  * order. The parsers use CPU which is then not available to the instances, the number of parsers
  * should be the same for all the runs being compared. Reading and parsing cap the total throughput
  * at what they can deliver. Passing {@code baseline} instead of a class name measures that limit:
- * the URLs are acked as soon as they are received, without being stored, so the result is the
- * highest throughput the utility can report on that input and machine. The throughput of a backend
- * can then be expressed as a fraction of the baseline obtained with the same input, number of
- * instances and machine. Unlike the raw figures, which depend largely on the hardware, these ratios
- * can be compared across environments, e.g. to compare results obtained on different machines or to
- * track the performance of a backend over time.
+ * the URLs go through the cache, the scheduling and the filtering of the metadata as with any bolt
+ * but are acked instead of being stored, so the result is the highest throughput the utility can
+ * report on that input and machine. The throughput of a backend can then be expressed as a fraction
+ * of the baseline obtained with the same input, number of instances and machine. Unlike the raw
+ * figures, which depend largely on the hardware, these ratios can be compared across environments,
+ * e.g. to compare results obtained on different machines or to track the performance of a backend
+ * over time.
  *
  * <p>The arguments are, in this order, the class name of the bolt or {@code baseline}, optionally
  * the number of instances to run (1 by default), one or more configuration files, which are loaded
@@ -104,10 +109,11 @@ import org.apache.stormcrawler.util.ConfUtils;
  * <p>The input has the same format as the one used by the URLFrontier client: each line is either a
  * plain URL or the JSON representation of a URLFrontier URLItem, e.g. <code>
  * {"discovered": {"info": {"url": "https://example.com/", "metadata": {"depth": {"values":
- * ["0"]}}}}}</code>. Plain URLs and discovered items are stored as DISCOVERED, with the current
- * date as next fetch date. Known items are stored as FETCHED, with their refetchable_from_date as
- * next fetch date or, if it is 0 or not set, with none i.e. never to be refetched. The metadata are
- * stored as they are in the input. The file is decompressed with gzip if its name ends in .gz.
+ * ["0"]}}}}}</code>. Plain URLs and discovered items have the status DISCOVERED and known items
+ * FETCHED. The next fetch date is set by the scheduler, except for the known items with a
+ * refetchable_from_date, which is used as it is. The metadata are filtered as in a crawl, those
+ * which are not persisted or transferred are not stored. The file is decompressed with gzip if its
+ * name ends in .gz.
  *
  * <p>The URLs should be shuffled beforehand, e.g. with {@code zcat urls.gz | shuf | gzip >
  * shuffled.gz}. Frontier or index dumps usually list them host by host whereas in a crawl the hosts
@@ -200,10 +206,12 @@ public class StatusUpdaterBenchmark {
         for (int i = firstConf; i < args.length - 1; i++) {
             ConfUtils.loadConf(args[i], conf);
         }
-        // store() bypasses the cache, the URLs would be added to it but never looked up
-        conf.put(AbstractStatusUpdaterBolt.useCacheParamName, false);
+        // the cache hits and misses are read from the V2 counters at the end
+        conf.put(CrawlerMetrics.METRICS_VERSION_KEY, "v2");
 
         CountingCollector collector = new CountingCollector();
+        // shared by the tasks, as in a worker
+        StormMetricRegistry metrics = new StormMetricRegistry();
 
         // one task per instance, each called from its own thread as with Storm executors
         List<Integer> tasks =
@@ -225,12 +233,12 @@ public class StatusUpdaterBenchmark {
                             .asSubclass(AbstractStatusUpdaterBolt.class)
                             .getDeclaredConstructor()
                             .newInstance();
-            TopologyContext context = createContext(conf, task, tasks);
+            TopologyContext context = createContext(conf, task, tasks, metrics);
             bolt.prepare(conf, context, new OutputCollector(collector));
             BlockingQueue<List<Item>> queue = new ArrayBlockingQueue<>(HANDOFF_QUEUE_SIZE);
             Thread thread =
                     new Thread(
-                            () -> storeAll(bolt, context, queue, collector),
+                            () -> executeAll(bolt, context, queue, collector),
                             "StatusUpdaterBenchmark-bolt-" + task);
             // must not keep the JVM alive if reading the input fails
             thread.setDaemon(true);
@@ -335,6 +343,15 @@ public class StatusUpdaterBenchmark {
         System.out.printf(Locale.ROOT, "Sent: %,d%n", sent);
         System.out.printf(Locale.ROOT, "Acked: %,d%n", collector.acked.get());
         System.out.printf(Locale.ROOT, "Failed: %,d%n", collector.failed.get());
+        long cacheHits = 0;
+        long cacheMisses = 0;
+        for (int task : tasks) {
+            Map<String, Counter> counters = metrics.getTaskCounters(task);
+            cacheHits += count(counters, "cache.hits");
+            cacheMisses += count(counters, "cache.misses");
+        }
+        System.out.printf(Locale.ROOT, "Cache hits: %,d%n", cacheHits);
+        System.out.printf(Locale.ROOT, "Cache misses: %,d%n", cacheMisses);
         System.out.printf(Locale.ROOT, "Total time: %,d msec%n", elapsed);
         System.out.printf(
                 Locale.ROOT,
@@ -343,6 +360,12 @@ public class StatusUpdaterBenchmark {
 
         // some backends leave non-daemon threads behind
         System.exit(collector.acked.get() == sent ? 0 : 1);
+    }
+
+    /** Returns the value of a counter or 0 if it was not registered, e.g. without cache. */
+    private static long count(Map<String, Counter> counters, String name) {
+        Counter counter = counters.get(name);
+        return counter == null ? 0 : counter.getCount();
     }
 
     /** Ends the run if a bolt or parser thread dies, as its URLs would never be acked. */
@@ -497,7 +520,7 @@ public class StatusUpdaterBenchmark {
      * Passes the URLs handed over by the parsers to one instance of the bolt, until an empty batch
      * marks the end of the input.
      */
-    private static void storeAll(
+    private static void executeAll(
             AbstractStatusUpdaterBolt bolt,
             TopologyContext context,
             BlockingQueue<List<Item>> queue,
@@ -509,7 +532,17 @@ public class StatusUpdaterBenchmark {
                     return;
                 }
                 for (Item item : batch) {
-                    // needed by the bolt to ack or fail
+                    // the refetch date of a known item is kept instead of being scheduled
+                    if (item.status() != Status.DISCOVERED) {
+                        item.nextFetch()
+                                .ifPresent(
+                                        date ->
+                                                item.metadata()
+                                                        .setValue(
+                                                                AbstractStatusUpdaterBolt
+                                                                        .AS_IS_NEXTFETCHDATE_METADATA,
+                                                                date.toInstant().toString()));
+                    }
                     Tuple tuple =
                             new TupleImpl(
                                     context,
@@ -517,17 +550,12 @@ public class StatusUpdaterBenchmark {
                                     SOURCE,
                                     SOURCE_TASK,
                                     Utils.DEFAULT_STREAM_ID);
-                    // store() is protected but accessible from this package
+                    // execute() fails the tuple itself if storing it throws an exception
                     try {
-                        bolt.store(
-                                item.url(),
-                                item.status(),
-                                item.metadata(),
-                                item.nextFetch(),
-                                tuple);
-                    } catch (Exception e) {
+                        bolt.execute(tuple);
+                    } catch (RuntimeException e) {
                         System.err.println(
-                                "Exception caught when storing " + item.url() + ": " + e);
+                                "Exception caught when executing " + item.url() + ": " + e);
                         collector.fail(tuple);
                     }
                 }
@@ -539,7 +567,7 @@ public class StatusUpdaterBenchmark {
 
     /** Context of one of the tasks of the bolt, all of them running in the same worker. */
     private static TopologyContext createContext(
-            Map<String, Object> conf, int task, List<Integer> tasks) {
+            Map<String, Object> conf, int task, List<Integer> tasks, StormMetricRegistry metrics) {
         Map<Integer, String> taskToComponent = new HashMap<>();
         taskToComponent.put(SOURCE_TASK, SOURCE);
         for (int t : tasks) {
@@ -565,7 +593,7 @@ public class StatusUpdaterBenchmark {
                 new HashMap<>(),
                 new HashMap<>(),
                 new AtomicBoolean(false),
-                new StormMetricRegistry());
+                metrics);
     }
 
     private static InputStream openInput(String file) throws IOException {
@@ -579,7 +607,10 @@ public class StatusUpdaterBenchmark {
         return is;
     }
 
-    /** A URL to store, with the values to pass to the bolt. */
+    /**
+     * A URL to pass to the bolt, the next fetch date is only used for known items, the others are
+     * scheduled by the bolt.
+     */
     record Item(String url, Status status, Metadata metadata, Optional<Date> nextFetch) {}
 
     /** Returns the item for a line of input or null if it is invalid. */
