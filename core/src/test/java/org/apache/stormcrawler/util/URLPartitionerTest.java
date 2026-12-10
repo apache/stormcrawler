@@ -17,9 +17,12 @@
 
 package org.apache.stormcrawler.util;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import org.apache.stormcrawler.Constants;
 import org.apache.stormcrawler.Metadata;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -68,6 +71,8 @@ class URLPartitionerTest {
 
     @Test
     void byIPCollapsesHostAliases() {
+        // needs a live DNS lookup, which sandboxed builds or filtering resolvers can block
+        Assumptions.assumeTrue(resolves("example.org"), "example.org does not resolve");
         String canonical =
                 URLPartitioner.getPartition(
                         "http://example.org/a", EMPTY, Constants.PARTITION_MODE_IP);
@@ -95,5 +100,14 @@ class URLPartitionerTest {
                 "192.0.2.1",
                 URLPartitioner.getPartition(
                         "http://example.org./a", metadata, Constants.PARTITION_MODE_IP));
+    }
+
+    private static boolean resolves(String host) {
+        try {
+            InetAddress.getByName(host);
+            return true;
+        } catch (UnknownHostException e) {
+            return false;
+        }
     }
 }
