@@ -102,6 +102,49 @@ class FetchTimeoutHelpersTest {
     }
 
     @Test
+    void virtualHelpersRunCallsOnVirtualThreadsAndKeepTheBound() throws Exception {
+        Map<String, Object> conf = conf(5, 2);
+        conf.put("fetcher.virtual.threads", true);
+        helpers = new FetchTimeoutHelpers(conf, 4, "test-helper-");
+        Thread ran = helpers.call(Thread::currentThread, PLAIN, "http://a.net/", null);
+        Assertions.assertTrue(ran.isVirtual());
+        Assertions.assertTrue(ran.getName().startsWith("test-helper-"), ran.getName());
+        Assertions.assertEquals(2, helpers.maxHelpers());
+        Assertions.assertEquals(1, helpers.largestPoolSize());
+
+        // both permits held by calls blocked until released: a third call is refused at once
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(2);
+        java.util.concurrent.Callable<Object> blocker =
+                () -> {
+                    started.countDown();
+                    release.await();
+                    return null;
+                };
+        FetchTimeoutHelpers h = helpers;
+        Thread t1 = new Thread(() -> callQuietly(h, blocker));
+        Thread t2 = new Thread(() -> callQuietly(h, blocker));
+        t1.start();
+        t2.start();
+        started.await();
+        Assertions.assertThrows(
+                FetchTimeoutHelpers.SaturatedException.class,
+                () -> h.call(() -> null, PLAIN, "http://a.net/", null));
+        release.countDown();
+        t1.join();
+        t2.join();
+    }
+
+    private static void callQuietly(
+            FetchTimeoutHelpers h, java.util.concurrent.Callable<Object> c) {
+        try {
+            h.call(c, PLAIN, "http://a.net/", null);
+        } catch (Exception e) {
+            // not expected
+        }
+    }
+
+    @Test
     void protocolExceptionsPropagateUnwrapped() {
         FetchTimeoutHelpers h = helpers(5, null);
         IOException thrown =

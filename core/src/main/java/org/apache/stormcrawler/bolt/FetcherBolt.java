@@ -79,7 +79,6 @@ public class FetcherBolt extends StatusEmitterBolt {
     public static final String FETCH_TIMEOUT_PARAM_KEY = Constants.FETCH_TIMEOUT_PARAM_KEY;
 
     private final AtomicInteger activeThreads = new AtomicInteger(0);
-    private final AtomicInteger spinWaiting = new AtomicInteger(0);
 
     private FetchItemQueues fetchQueues;
 
@@ -124,16 +123,16 @@ public class FetcherBolt extends StatusEmitterBolt {
     }
 
     /** This class picks items from queues and fetches the pages. */
-    private class FetcherThread extends Thread {
+    private class FetcherThread implements Runnable {
 
         private final int threadNum;
+
+        private final String name;
 
         private long timeoutInQueues = -1;
 
         public FetcherThread(Config conf, int num) {
-            this.setDaemon(true); // don't hang JVM on exit
-            this.setName("FetcherThread #" + num); // use an informative name
-
+            this.name = "FetcherThread #" + num; // use an informative name
             this.threadNum = num;
             timeoutInQueues = ConfUtils.getLong(conf, QUEUED_TIMEOUT_PARAM_KEY, timeoutInQueues);
         }
@@ -141,19 +140,13 @@ public class FetcherBolt extends StatusEmitterBolt {
         @Override
         public void run() {
             while (true) {
-                FetchItem fit = fetchQueues.getFetchItem();
-                if (fit == null) {
-                    LOG.trace("{} spin-waiting ...", getName());
-                    // spin-wait.
-                    spinWaiting.incrementAndGet();
-                    try {
-                        Thread.sleep(100);
-                    } catch (InterruptedException e) {
-                        LOG.error("{} caught interrupted exception", getName());
-                        Thread.currentThread().interrupt();
-                    }
-                    spinWaiting.decrementAndGet();
-                    continue;
+                FetchItem fit;
+                try {
+                    fit = fetchQueues.takeFetchItem();
+                } catch (InterruptedException e) {
+                    LOG.error("{} caught interrupted exception", name);
+                    Thread.currentThread().interrupt();
+                    return;
                 }
 
                 activeThreads.incrementAndGet(); // count threads
@@ -161,14 +154,13 @@ public class FetcherBolt extends StatusEmitterBolt {
                 beingFetched[threadNum] = fit.url();
 
                 LOG.debug(
-                        "[Fetcher #{}] {}  => activeThreads={}, spinWaiting={}, queueID={}",
+                        "[Fetcher #{}] {}  => activeThreads={}, queueID={}",
                         taskId,
-                        getName(),
+                        name,
                         activeThreads,
-                        spinWaiting,
                         fit.queueId());
 
-                LOG.debug("[Fetcher #{}] {} : Fetching {}", taskId, getName(), fit.url());
+                LOG.debug("[Fetcher #{}] {} : Fetching {}", taskId, name, fit.url());
 
                 Metadata metadata = null;
 
@@ -489,12 +481,17 @@ public class FetcherBolt extends StatusEmitterBolt {
 
         int threadCount = ConfUtils.getInt(conf, "fetcher.threads.number", 10);
         int startDelay = ConfUtils.getInt(conf, "fetcher.threads.start.delay", 10);
+        boolean virtualThreads = ConfUtils.getBoolean(conf, "fetcher.virtual.threads", false);
 
         // helpers for protocols which can not cancel a fetch themselves; no thread until needed
         fetchHelpers =
                 new FetchTimeoutHelpers(conf, Math.max(1, threadCount * 2), "FetcherTimeout-");
         fetchHelpers.registerMetrics(context, stormConf, metricsTimeBucketSecs);
         robotsLookup = new RobotRulesLookup(fetchHelpers, eventCounter, taskId);
+
+        // keep track of the URLs in fetching
+        beingFetched = new String[threadCount];
+        Arrays.fill(beingFetched, "");
 
         for (int i = 0; i < threadCount; i++) {
             if (startDelay > 0 && i > 0) {
@@ -506,12 +503,15 @@ public class FetcherBolt extends StatusEmitterBolt {
                     Thread.currentThread().interrupt();
                 }
             }
-            new FetcherThread(conf, i).start();
+            FetcherThread ft = new FetcherThread(conf, i);
+            if (virtualThreads) {
+                Thread.ofVirtual().name(ft.name).start(ft);
+            } else {
+                Thread t = new Thread(ft, ft.name);
+                t.setDaemon(true); // don't hang JVM on exit
+                t.start();
+            }
         }
-
-        // keep track of the URLs in fetching
-        beingFetched = new String[threadCount];
-        Arrays.fill(beingFetched, "");
 
         sitemapsAutoDiscovery = ConfUtils.getBoolean(stormConf, SITEMAP_DISCOVERY_PARAM_KEY, false);
 

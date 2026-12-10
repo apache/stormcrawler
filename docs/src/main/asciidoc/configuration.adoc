@@ -190,6 +190,7 @@ as an ERROR. If true: the fetcher caps its local delay and emits the requested d
 is defined.
 | fetcher.server.delay.force | false | Defines fetcher behavior when the robots.txt crawl-delay is smaller than fetcher.server.delay.
 | fetcher.server.min.delay | 0 | Delay between crawls for queues with >1 thread. Ignores robots.txt.
+| fetcher.virtual.threads | false | Run the fetcher threads, and the helper threads used for `fetcher.thread.timeout`, as virtual threads. Fetching is I/O bound, so this allows a much higher `fetcher.threads.number` at little cost. The number of helpers in flight remains bounded by `fetcher.thread.timeout.helpers`.
 | fetcher.threads.number | 10 | Total concurrent threads fetching pages. Adjust carefully based on system capacity.
 | fetcher.threads.per.queue | 1 | Default number of threads per queue. Can be overridden.
 | fetcher.threads.start.delay | 10 | Delay (milliseconds) between starting next fetcher thread. Avoids overloading DNS or network resources during fetcher startup when all threads simultaneously start requesting pages.

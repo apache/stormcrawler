@@ -44,9 +44,10 @@ import org.slf4j.LoggerFactory;
  * provides items eligible for fetching from any queue.
  *
  * <p>Queues are kept in a {@link ConcurrentHashMap} and the ones which may have an item ready are
- * referenced from a {@link DelayQueue} ordered by their next fetch time: taking an item is O(log n)
- * and does not require a global lock, so the executor thread adding URLs is never blocked by the
- * fetcher threads.
+ * referenced from a {@link DelayQueue} ordered by their next fetch time: taking an item is O(log
+ * n). Fetcher threads block in {@link #takeFetchItem()} until a queue is due. The {@link
+ * DelayQueue} has a single internal lock, shared with the executor thread adding URLs, but it is
+ * only held for a heap operation, never while waiting or fetching.
  *
  * <p>For internal use only. Not part of StormCrawler's public API.
  */
@@ -287,6 +288,57 @@ public final class FetchItemQueues {
         // same for the normal delay
         fiq.crawlDelay.accumulateAndGet(delay, Math::max);
         return fiq;
+    }
+
+    /**
+     * Returns an item from a queue whose crawl delay has elapsed and which has a free slot, or
+     * blocks until an item is ready and available.
+     *
+     * @return the fetched item
+     * @throws InterruptedException if the thread is interrupted while waiting
+     */
+    public FetchItem takeFetchItem() throws InterruptedException {
+        while (true) {
+            // This blocks until a ticket is due
+            final QueueTicket ticket = ready.take();
+            final FetchItemQueue fiq = ticket.fiq();
+            final long now = System.currentTimeMillis();
+
+            if (!fiq.isReady(now)) {
+                // Re-schedule if it's not actually ready yet (shouldn't happen with take() but
+                // safe)
+                ready.add(new QueueTicket(fiq, fiq.getNextFetchTime()));
+                continue;
+            }
+
+            if (!fiq.hasFreeSlot()) {
+                fiq.scheduled.set(false);
+                // a slot freed meanwhile must not leave the queue without a ticket; otherwise
+                // finishFetchItem reschedules it
+                if (fiq.hasFreeSlot() && !fiq.queue.isEmpty()) {
+                    schedule(fiq, fiq.getNextFetchTime());
+                }
+                continue;
+            }
+
+            final FetchItem it = fiq.poll();
+            fiq.scheduled.set(false);
+
+            if (it == null) {
+                reapIfEmpty(fiq);
+                if (fiq.hasFreeSlot() && !fiq.queue.isEmpty()) {
+                    schedule(fiq, fiq.getNextFetchTime());
+                }
+                continue;
+            }
+
+            inQueues.decrementAndGet();
+            if (fiq.hasFreeSlot() && !fiq.queue.isEmpty()) {
+                // multi-threaded queue: let another thread pick the next one
+                schedule(fiq, fiq.getNextFetchTime());
+            }
+            return it;
+        }
     }
 
     /**

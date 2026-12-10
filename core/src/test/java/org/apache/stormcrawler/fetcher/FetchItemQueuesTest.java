@@ -281,6 +281,115 @@ class FetchItemQueuesTest {
     }
 
     /**
+     * Blocking consumers and concurrent producers: every URL is handed out exactly once, no queue
+     * ever runs more than its maximum of fetches at a time, and no consumer is left blocked while
+     * work remains (the test would time out).
+     */
+    private void stressTakeFetchItem(int threadsPerQueue, float delaySecs, boolean virtual)
+            throws Exception {
+        final int hosts = 100;
+        final int perHost = 30;
+        final int total = hosts * perHost;
+        FetchItemQueues q =
+                queues(
+                        "fetcher.server.delay",
+                        delaySecs,
+                        "fetcher.server.min.delay",
+                        delaySecs,
+                        "fetcher.threads.per.queue",
+                        threadsPerQueue);
+        AtomicInteger fetched = new AtomicInteger();
+        Set<String> seen = ConcurrentHashMap.newKeySet();
+        ConcurrentHashMap<String, AtomicInteger> inFlight = new ConcurrentHashMap<>();
+        AtomicBoolean failed = new AtomicBoolean();
+        CountDownLatch done = new CountDownLatch(total);
+
+        List<Thread> consumers = new ArrayList<>();
+        for (int c = 0; c < 32; c++) {
+            Runnable r =
+                    () -> {
+                        try {
+                            while (true) {
+                                FetchItem it = q.takeFetchItem();
+                                int now =
+                                        inFlight.computeIfAbsent(
+                                                        it.queueId(), k -> new AtomicInteger())
+                                                .incrementAndGet();
+                                if (now > threadsPerQueue || !seen.add(it.url())) {
+                                    failed.set(true);
+                                }
+                                // hold the slot for a moment, as a fetch does
+                                Thread.yield();
+                                fetched.incrementAndGet();
+                                // released before finishing, which frees the slot
+                                inFlight.get(it.queueId()).decrementAndGet();
+                                q.finishFetchItem(it, false);
+                                done.countDown();
+                            }
+                        } catch (InterruptedException e) {
+                            // stopped by the test
+                        }
+                    };
+            consumers.add(virtual ? Thread.ofVirtual().unstarted(r) : new Thread(r));
+        }
+        List<Thread> producers = new ArrayList<>();
+        for (int p = 0; p < 4; p++) {
+            final int producer = p;
+            producers.add(
+                    new Thread(
+                            () -> {
+                                try {
+                                    for (int h = producer; h < hosts; h += 4) {
+                                        for (int u = 0; u < perHost; u++) {
+                                            if (!add(q, "http://h" + h + ".net/" + u)) {
+                                                failed.set(true);
+                                            }
+                                        }
+                                    }
+                                } catch (Exception e) {
+                                    failed.set(true);
+                                }
+                            }));
+        }
+        // consumers first: they block on an empty ready queue and must be woken by the producers
+        consumers.forEach(Thread::start);
+        Thread.sleep(100);
+        producers.forEach(Thread::start);
+        try {
+            Assertions.assertTrue(
+                    done.await(40, TimeUnit.SECONDS),
+                    "consumers stalled with work left: fetched " + fetched.get() + "/" + total);
+        } finally {
+            consumers.forEach(Thread::interrupt);
+        }
+        for (Thread t : consumers) {
+            t.join(5000);
+            Assertions.assertFalse(t.isAlive(), "consumer did not stop on interrupt");
+        }
+        Assertions.assertFalse(failed.get(), "duplicate, lost, rejected or over-parallel item");
+        Assertions.assertEquals(total, seen.size());
+        Assertions.assertEquals(0, q.inQueues.get());
+    }
+
+    @Test
+    @Timeout(value = 60, unit = TimeUnit.SECONDS)
+    void takeFetchItemStressNoDelay() throws Exception {
+        stressTakeFetchItem(1, 0.0f, false);
+    }
+
+    @Test
+    @Timeout(value = 60, unit = TimeUnit.SECONDS)
+    void takeFetchItemStressWithSmallDelayAndVirtualThreads() throws Exception {
+        stressTakeFetchItem(1, 0.002f, true);
+    }
+
+    @Test
+    @Timeout(value = 60, unit = TimeUnit.SECONDS)
+    void takeFetchItemStressMultiThreadedQueues() throws Exception {
+        stressTakeFetchItem(3, 0.0f, true);
+    }
+
+    /**
      * A fetch finishing between the "no free slot" check and the clearing of the scheduled flag
      * must not leave the queue without a ticket: the URL waiting behind would never be fetched.
      */
@@ -456,11 +565,63 @@ class FetchItemQueuesTest {
         Assertions.assertEquals(0, lostRounds.get(), "rounds where the larger delay was lost");
     }
 
-    /**
-     * A queue at its size bound: while a poll is taking the last item, an add must not be refused
-     * because the size counter has not caught up yet. A refused add fails the tuple, and Storm
-     * replays a URL that had room.
-     */
+    @Test
+    @Timeout(value = 10, unit = TimeUnit.SECONDS)
+    void takeFetchItemBlocksUntilCrawlDelayElapsed() throws Exception {
+        FetchItemQueues q = queues("fetcher.server.delay", 0.5f);
+        add(q, "http://a.net/1");
+        add(q, "http://a.net/2");
+        FetchItem first = q.takeFetchItem();
+        Assertions.assertEquals("http://a.net/1", first.url());
+
+        final long finished = System.currentTimeMillis();
+        q.finishFetchItem(first, false);
+        FetchItem[] taken = new FetchItem[1];
+        long[] tookAt = new long[1];
+        Thread worker =
+                new Thread(
+                        () -> {
+                            try {
+                                taken[0] = q.takeFetchItem();
+                                tookAt[0] = System.currentTimeMillis();
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                            }
+                        });
+        worker.start();
+
+        Thread.sleep(250);
+        Assertions.assertNull(taken[0], "returned before the crawl delay elapsed");
+        worker.join(3000);
+        Assertions.assertNotNull(taken[0]);
+        Assertions.assertEquals("http://a.net/2", taken[0].url());
+        long elapsed = tookAt[0] - finished;
+        Assertions.assertTrue(elapsed >= 490, "woke up too early: " + elapsed);
+        Assertions.assertTrue(elapsed < 650, "wake-up latency too high: " + elapsed);
+    }
+
+    @Test
+    @Timeout(value = 10, unit = TimeUnit.SECONDS)
+    void takeFetchItemWakesUpWhenItemIsAdded() throws Exception {
+        FetchItemQueues q = queues("fetcher.server.delay", 0.0f);
+        FetchItem[] taken = new FetchItem[1];
+        Thread worker =
+                new Thread(
+                        () -> {
+                            try {
+                                taken[0] = q.takeFetchItem();
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                            }
+                        });
+        worker.start();
+        Thread.sleep(200);
+        Assertions.assertNull(taken[0]);
+        add(q, "http://a.net/1");
+        worker.join(1000);
+        Assertions.assertNotNull(taken[0]);
+    }
+
     @Test
     @Timeout(value = 10, unit = TimeUnit.SECONDS)
     void addDuringPollIsNotRefusedAtTheSizeBound() throws Exception {
