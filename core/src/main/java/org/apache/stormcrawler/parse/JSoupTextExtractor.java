@@ -72,7 +72,7 @@ public class JSoupTextExtractor implements TextExtractor {
         inclusionPatterns = ConfUtils.loadListFromConf(INCLUDE_PARAM_NAME, stormConf);
         excludedTags = new HashSet<>();
         ConfUtils.loadListFromConf(EXCLUDE_PARAM_NAME, stormConf)
-                .forEach((s) -> excludedTags.add(s.toLowerCase(Locale.ROOT)));
+                .forEach(s -> excludedTags.add(s.toLowerCase(Locale.ROOT)));
     }
 
     public String text(Object o) {

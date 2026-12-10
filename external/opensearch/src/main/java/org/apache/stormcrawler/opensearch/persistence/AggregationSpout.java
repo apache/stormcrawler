@@ -106,39 +106,29 @@ public class AggregationSpout extends AbstractSpout {
 
         // Build the top_hits sub-aggregation
         Aggregation topHitsAgg =
-                Aggregation.of(
-                        a ->
-                                a.topHits(
-                                        th -> {
-                                            th.size(maxURLsPerBucket).explain(false);
-                                            for (String bsf : bucketSortField) {
-                                                th.sort(
-                                                        s ->
-                                                                s.field(
-                                                                        fs ->
-                                                                                fs.field(bsf)
-                                                                                        .order(
-                                                                                                SortOrder
-                                                                                                        .Asc)));
-                                            }
-                                            return th;
-                                        }));
+                Aggregation.of(a ->
+                        a.topHits(th -> {
+                            th.size(maxURLsPerBucket).explain(false);
+                            for (String bsf : bucketSortField) {
+                                th.sort(s -> s.field(fs -> fs.field(bsf).order(SortOrder.Asc)));
+                            }
+                            return th;
+                        }));
 
         // Build the terms (partition) aggregation with top_hits sub-agg
         Aggregation.Builder.ContainerBuilder partitionAggBuilder =
                 new Aggregation.Builder()
-                        .terms(
-                                t -> {
-                                    t.field(partitionField).size(maxBucketNum);
-                                    // sort between buckets by the min sub-aggregation
-                                    if (StringUtils.isNotBlank(totalSortField)) {
-                                        t.order(
-                                                Collections.singletonList(
-                                                        Collections.singletonMap(
-                                                                "top_hit", SortOrder.Asc)));
-                                    }
-                                    return t;
-                                })
+                        .terms(t -> {
+                            t.field(partitionField).size(maxBucketNum);
+                            // sort between buckets by the min sub-aggregation
+                            if (StringUtils.isNotBlank(totalSortField)) {
+                                t.order(
+                                        Collections.singletonList(
+                                                Collections.singletonMap(
+                                                        "top_hit", SortOrder.Asc)));
+                            }
+                            return t;
+                        })
                         .aggregations("docs", topHitsAgg);
 
         // add the min sub-aggregation used for sorting between buckets
@@ -155,33 +145,19 @@ public class AggregationSpout extends AbstractSpout {
                         .index(indexName)
                         .size(0)
                         .trackTotalHits(t -> t.enabled(false))
-                        .query(
-                                q ->
-                                        q.bool(
-                                                b -> {
-                                                    b.filter(
-                                                            f ->
-                                                                    f.range(
-                                                                            r ->
-                                                                                    r.field(
-                                                                                                    "nextFetchDate")
-                                                                                            .lte(
-                                                                                                    JsonData
-                                                                                                            .of(
-                                                                                                                    formattedQueryDate))));
-                                                    if (filterQueries != null) {
-                                                        for (String fq : filterQueries) {
-                                                            b.filter(
-                                                                    f ->
-                                                                            f.queryString(
-                                                                                    qs ->
-                                                                                            qs
-                                                                                                    .query(
-                                                                                                            fq)));
-                                                        }
-                                                    }
-                                                    return b;
-                                                }));
+                        .query(q ->
+                                q.bool(b -> {
+                                    b.filter(f ->
+                                            f.range(r ->
+                                                    r.field("nextFetchDate")
+                                                            .lte(JsonData.of(formattedQueryDate))));
+                                    if (filterQueries != null) {
+                                        for (String fq : filterQueries) {
+                                            b.filter(f -> f.queryString(qs -> qs.query(fq)));
+                                        }
+                                    }
+                                    return b;
+                                }));
 
         if (queryTimeout != -1) {
             requestBuilder.timeout(queryTimeout + "s");
@@ -191,17 +167,12 @@ public class AggregationSpout extends AbstractSpout {
             // Wrap in a diversified sampler aggregation
             requestBuilder.aggregations(
                     "sample",
-                    Aggregation.of(
-                            a ->
-                                    a.diversifiedSampler(
-                                                    ds ->
-                                                            ds.field(partitionField)
-                                                                    .maxDocsPerValue(
-                                                                            maxURLsPerBucket)
-                                                                    .shardSize(
-                                                                            maxURLsPerBucket
-                                                                                    * maxBucketNum))
-                                            .aggregations("partition", partitionAgg)));
+                    Aggregation.of(a ->
+                            a.diversifiedSampler(ds ->
+                                            ds.field(partitionField)
+                                                    .maxDocsPerValue(maxURLsPerBucket)
+                                                    .shardSize(maxURLsPerBucket * maxBucketNum))
+                                    .aggregations("partition", partitionAgg)));
         } else {
             requestBuilder.aggregations("partition", partitionAgg);
         }
@@ -229,13 +200,12 @@ public class AggregationSpout extends AbstractSpout {
                         },
                         queryExecutor)
                 .thenAccept(this::handleResponse)
-                .exceptionally(
-                        e -> {
-                            Throwable cause = e instanceof CompletionException ? e.getCause() : e;
-                            LOG.error("{} Exception with OpenSearch query", logIdprefix, cause);
-                            markQueryReceivedNow();
-                            return null;
-                        });
+                .exceptionally(e -> {
+                    Throwable cause = e instanceof CompletionException ? e.getCause() : e;
+                    LOG.error("{} Exception with OpenSearch query", logIdprefix, cause);
+                    markQueryReceivedNow();
+                    return null;
+                });
     }
 
     /**

@@ -122,18 +122,12 @@ class QueueRegulatorBoltTest {
         }
 
         await().atMost(20, TimeUnit.SECONDS)
-                .until(
-                        () ->
-                                urls.stream()
-                                        .allMatch(
-                                                url ->
-                                                        out.getAckedTuples().stream()
-                                                                .anyMatch(
-                                                                        t ->
-                                                                                url.equals(
-                                                                                        t
-                                                                                                .getStringByField(
-                                                                                                        "url")))));
+                .until(() ->
+                        urls.stream()
+                                .allMatch(url ->
+                                        out.getAckedTuples().stream()
+                                                .anyMatch(t ->
+                                                        url.equals(t.getStringByField("url")))));
         seeder.cleanup();
     }
 

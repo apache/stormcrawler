@@ -137,31 +137,30 @@ class OpenSearchConnectionCredentialsTest {
             throws Exception {
         try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             final CompletableFuture<String> authorization =
-                    CompletableFuture.supplyAsync(
-                            () -> {
-                                try (Socket socket = server.accept()) {
-                                    final BufferedReader in =
-                                            new BufferedReader(
-                                                    new InputStreamReader(
-                                                            socket.getInputStream(),
-                                                            StandardCharsets.US_ASCII));
-                                    String header = null;
-                                    for (String line = in.readLine();
-                                            line != null && !line.isEmpty();
-                                            line = in.readLine()) {
-                                        if (line.regionMatches(true, 0, "Authorization:", 0, 14)) {
-                                            header = line.substring(14).trim();
-                                        }
-                                    }
-                                    socket.getOutputStream()
-                                            .write(
-                                                    "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                                                            .getBytes(StandardCharsets.US_ASCII));
-                                    return header;
-                                } catch (IOException e) {
-                                    throw new UncheckedIOException(e);
+                    CompletableFuture.supplyAsync(() -> {
+                        try (Socket socket = server.accept()) {
+                            final BufferedReader in =
+                                    new BufferedReader(
+                                            new InputStreamReader(
+                                                    socket.getInputStream(),
+                                                    StandardCharsets.US_ASCII));
+                            String header = null;
+                            for (String line = in.readLine();
+                                    line != null && !line.isEmpty();
+                                    line = in.readLine()) {
+                                if (line.regionMatches(true, 0, "Authorization:", 0, 14)) {
+                                    header = line.substring(14).trim();
                                 }
-                            });
+                            }
+                            socket.getOutputStream()
+                                    .write(
+                                            "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                                                    .getBytes(StandardCharsets.US_ASCII));
+                            return header;
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                    });
             final OpenSearchClient client = clientForPort.apply(server.getLocalPort());
             try (Response response =
                     client.generic()
@@ -193,21 +192,19 @@ class OpenSearchConnectionCredentialsTest {
     @Test
     void clientSendsNoCredentialsToAnotherAddress() throws Exception {
         assertNull(
-                authorizationSentTo(
-                        port ->
-                                new OpenSearchClient(
-                                        ApacheHttpClient5TransportBuilder.builder(
-                                                        new HttpHost("http", "127.0.0.1", port))
-                                                .setHttpClientConfigCallback(
-                                                        b ->
-                                                                b.setDefaultCredentialsProvider(
-                                                                        providerFor(
-                                                                                List.of(
-                                                                                        new HttpHost(
-                                                                                                "https",
-                                                                                                "127.0.0.1",
-                                                                                                port)))))
-                                                .build())));
+                authorizationSentTo(port ->
+                        new OpenSearchClient(
+                                ApacheHttpClient5TransportBuilder.builder(
+                                                new HttpHost("http", "127.0.0.1", port))
+                                        .setHttpClientConfigCallback(b ->
+                                                b.setDefaultCredentialsProvider(
+                                                        providerFor(
+                                                                List.of(
+                                                                        new HttpHost(
+                                                                                "https",
+                                                                                "127.0.0.1",
+                                                                                port)))))
+                                        .build())));
     }
 
     @Test

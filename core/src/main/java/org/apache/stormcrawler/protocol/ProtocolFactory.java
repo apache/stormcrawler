@@ -92,12 +92,11 @@ public class ProtocolFactory {
     }
 
     public synchronized void cleanup() {
-        cache.forEach(
-                (k, v) -> {
-                    for (Protocol p : v) {
-                        p.cleanup();
-                    }
-                });
+        cache.forEach((k, v) -> {
+            for (Protocol p : v) {
+                p.cleanup();
+            }
+        });
     }
 
     /** Returns an instance of the protocol to use for a given URL. */

@@ -136,44 +136,31 @@ public class StatusMetricsBolt extends BaseRichBolt {
                                     if (statusName.equalsIgnoreCase("TOTAL")) {
                                         return client.count(c -> c.index(indexName));
                                     } else {
-                                        return client.count(
-                                                c ->
-                                                        c.index(indexName)
-                                                                .query(
-                                                                        q ->
-                                                                                q.term(
-                                                                                        t ->
-                                                                                                t.field(
-                                                                                                                "status")
-                                                                                                        .value(
-                                                                                                                FieldValue
-                                                                                                                        .of(
-                                                                                                                                statusName)))));
+                                        return client.count(c ->
+                                                c.index(indexName)
+                                                        .query(q ->
+                                                                q.term(t ->
+                                                                        t.field("status")
+                                                                                .value(
+                                                                                        FieldValue
+                                                                                                .of(
+                                                                                                        statusName)))));
                                     }
                                 } catch (Exception e) {
                                     throw new CompletionException(e);
                                 }
                             })
-                    .thenAccept(
-                            response -> {
-                                counter.ready.set(true);
-                                LOG.debug(
-                                        "Got {} counts for status:{}",
-                                        response.count(),
-                                        statusName);
-                                latestStatusCounts.put(statusName, response.count());
-                            })
-                    .exceptionally(
-                            e -> {
-                                counter.ready.set(true);
-                                Throwable cause =
-                                        e instanceof CompletionException ? e.getCause() : e;
-                                LOG.error(
-                                        "Failure when getting counts for status:{}",
-                                        statusName,
-                                        cause);
-                                return null;
-                            });
+                    .thenAccept(response -> {
+                        counter.ready.set(true);
+                        LOG.debug("Got {} counts for status:{}", response.count(), statusName);
+                        latestStatusCounts.put(statusName, response.count());
+                    })
+                    .exceptionally(e -> {
+                        counter.ready.set(true);
+                        Throwable cause = e instanceof CompletionException ? e.getCause() : e;
+                        LOG.error("Failure when getting counts for status:{}", statusName, cause);
+                        return null;
+                    });
         }
     }
 

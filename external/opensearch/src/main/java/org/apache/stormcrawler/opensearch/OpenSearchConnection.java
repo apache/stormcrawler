@@ -398,11 +398,10 @@ public final class OpenSearchConnection {
                         .setMapper(new JacksonJsonpMapper());
 
         // Timeouts via ConnectionConfig on the builder's internal connection manager
-        builder.setConnectionConfigCallback(
-                connConfigBuilder ->
-                        connConfigBuilder
-                                .setConnectTimeout(Timeout.ofMilliseconds(connectTimeout))
-                                .setSocketTimeout(Timeout.ofMilliseconds(socketTimeout)));
+        builder.setConnectionConfigCallback(connConfigBuilder ->
+                connConfigBuilder
+                        .setConnectTimeout(Timeout.ofMilliseconds(connectTimeout))
+                        .setSocketTimeout(Timeout.ofMilliseconds(socketTimeout)));
 
         if (needsUser) {
             warnAboutPlainHttp(boltType, hosts);
@@ -416,65 +415,60 @@ public final class OpenSearchConnection {
 
         // Auth, proxy, and/or trust-all SSL via HttpClient customisation
         if (needsUser || needsProxy || disableTlsValidation) {
-            builder.setHttpClientConfigCallback(
-                    httpClientBuilder -> {
-                        if (needsUser) {
-                            final BasicCredentialsProvider credentialsProvider =
-                                    new BasicCredentialsProvider();
-                            final UsernamePasswordCredentials credentials =
-                                    new UsernamePasswordCredentials(user, password.toCharArray());
-                            for (AuthScope scope : credentialScopes(hosts)) {
-                                credentialsProvider.setCredentials(scope, credentials);
-                            }
-                            httpClientBuilder.setDefaultCredentialsProvider(credentialsProvider);
-                        }
-                        if (needsProxy) {
-                            httpClientBuilder.setProxy(
-                                    new HttpHost(proxyscheme, proxyhost, proxyport));
-                        }
-                        // Custom connection manager overrides the builder's internal one,
-                        // so pool limits, timeouts and TlsDetailsFactory must be replicated here
-                        if (disableTlsValidation) {
-                            try {
-                                final SSLContext sslContext =
-                                        SSLContextBuilder.create()
-                                                .loadTrustMaterial((chain, authType) -> true)
-                                                .build();
-                                httpClientBuilder.setConnectionManager(
-                                        PoolingAsyncClientConnectionManagerBuilder.create()
-                                                .setMaxConnPerRoute(DEFAULT_MAX_CONN_PER_ROUTE)
-                                                .setMaxConnTotal(DEFAULT_MAX_CONN_TOTAL)
-                                                .setTlsStrategy(
-                                                        ClientTlsStrategyBuilder.create()
-                                                                .setSslContext(sslContext)
-                                                                .setHostnameVerifier(
-                                                                        NoopHostnameVerifier
-                                                                                .INSTANCE)
-                                                                // HTTP/2 ALPN negotiation
-                                                                .setTlsDetailsFactory(
-                                                                        sslEngine ->
-                                                                                new TlsDetails(
-                                                                                        sslEngine
-                                                                                                .getSession(),
-                                                                                        sslEngine
-                                                                                                .getApplicationProtocol()))
-                                                                .build())
-                                                .setDefaultConnectionConfig(
-                                                        ConnectionConfig.custom()
-                                                                .setConnectTimeout(
-                                                                        Timeout.ofMilliseconds(
-                                                                                connectTimeout))
-                                                                .setSocketTimeout(
-                                                                        Timeout.ofMilliseconds(
-                                                                                socketTimeout))
-                                                                .build())
-                                                .build());
-                            } catch (Exception e) {
-                                throw new RuntimeException("Failed to disable TLS validation", e);
-                            }
-                        }
-                        return httpClientBuilder;
-                    });
+            builder.setHttpClientConfigCallback(httpClientBuilder -> {
+                if (needsUser) {
+                    final BasicCredentialsProvider credentialsProvider =
+                            new BasicCredentialsProvider();
+                    final UsernamePasswordCredentials credentials =
+                            new UsernamePasswordCredentials(user, password.toCharArray());
+                    for (AuthScope scope : credentialScopes(hosts)) {
+                        credentialsProvider.setCredentials(scope, credentials);
+                    }
+                    httpClientBuilder.setDefaultCredentialsProvider(credentialsProvider);
+                }
+                if (needsProxy) {
+                    httpClientBuilder.setProxy(new HttpHost(proxyscheme, proxyhost, proxyport));
+                }
+                // Custom connection manager overrides the builder's internal one,
+                // so pool limits, timeouts and TlsDetailsFactory must be replicated here
+                if (disableTlsValidation) {
+                    try {
+                        final SSLContext sslContext =
+                                SSLContextBuilder.create()
+                                        .loadTrustMaterial((chain, authType) -> true)
+                                        .build();
+                        httpClientBuilder.setConnectionManager(
+                                PoolingAsyncClientConnectionManagerBuilder.create()
+                                        .setMaxConnPerRoute(DEFAULT_MAX_CONN_PER_ROUTE)
+                                        .setMaxConnTotal(DEFAULT_MAX_CONN_TOTAL)
+                                        .setTlsStrategy(
+                                                ClientTlsStrategyBuilder.create()
+                                                        .setSslContext(sslContext)
+                                                        .setHostnameVerifier(
+                                                                NoopHostnameVerifier.INSTANCE)
+                                                        // HTTP/2 ALPN negotiation
+                                                        .setTlsDetailsFactory(sslEngine ->
+                                                                new TlsDetails(
+                                                                        sslEngine.getSession(),
+                                                                        sslEngine
+                                                                                .getApplicationProtocol()))
+                                                        .build())
+                                        .setDefaultConnectionConfig(
+                                                ConnectionConfig.custom()
+                                                        .setConnectTimeout(
+                                                                Timeout.ofMilliseconds(
+                                                                        connectTimeout))
+                                                        .setSocketTimeout(
+                                                                Timeout.ofMilliseconds(
+                                                                        socketTimeout))
+                                                        .build())
+                                        .build());
+                    } catch (Exception e) {
+                        throw new RuntimeException("Failed to disable TLS validation", e);
+                    }
+                }
+                return httpClientBuilder;
+            });
         }
 
         builder.setCompressionEnabled(compression);

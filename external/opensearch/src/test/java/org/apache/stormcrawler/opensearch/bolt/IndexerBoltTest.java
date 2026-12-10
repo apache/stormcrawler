@@ -101,16 +101,12 @@ class IndexerBoltTest extends AbstractOpenSearchTest {
         var oldSize = output.getEmitted(Constants.StatusStreamName).size();
         index(url, text, metadata);
         return executorService
-                .submit(
-                        () -> {
-                            await().atMost(timeoutInMs, TimeUnit.MILLISECONDS)
-                                    .until(
-                                            () ->
-                                                    output.getEmitted(Constants.StatusStreamName)
-                                                                    .size()
-                                                            > oldSize);
-                            return output.getEmitted(Constants.StatusStreamName).size();
-                        })
+                .submit(() -> {
+                    await().atMost(timeoutInMs, TimeUnit.MILLISECONDS)
+                            .until(() ->
+                                    output.getEmitted(Constants.StatusStreamName).size() > oldSize);
+                    return output.getEmitted(Constants.StatusStreamName).size();
+                })
                 .get(timeoutInMs, TimeUnit.MILLISECONDS);
     }
 

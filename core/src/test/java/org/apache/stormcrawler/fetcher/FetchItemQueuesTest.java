@@ -238,38 +238,36 @@ class FetchItemQueuesTest {
         for (int p = 0; p < 4; p++) {
             final int producer = p;
             threads.add(
-                    new Thread(
-                            () -> {
-                                try {
-                                    for (int h = producer; h < hosts; h += 4) {
-                                        for (int u = 0; u < perHost; u++) {
-                                            if (!add(q, "http://h" + h + ".net/" + u)) {
-                                                failed.set(true);
-                                            }
-                                        }
+                    new Thread(() -> {
+                        try {
+                            for (int h = producer; h < hosts; h += 4) {
+                                for (int u = 0; u < perHost; u++) {
+                                    if (!add(q, "http://h" + h + ".net/" + u)) {
+                                        failed.set(true);
                                     }
-                                } catch (Exception e) {
-                                    failed.set(true);
                                 }
-                            }));
+                            }
+                        } catch (Exception e) {
+                            failed.set(true);
+                        }
+                    }));
         }
         for (int c = 0; c < 16; c++) {
             threads.add(
-                    new Thread(
-                            () -> {
-                                while (fetched.get() < total && !failed.get()) {
-                                    FetchItem it = q.getFetchItem();
-                                    if (it == null) {
-                                        Thread.yield();
-                                        continue;
-                                    }
-                                    if (!seen.add(it.url())) {
-                                        failed.set(true);
-                                    }
-                                    fetched.incrementAndGet();
-                                    q.finishFetchItem(it, false);
-                                }
-                            }));
+                    new Thread(() -> {
+                        while (fetched.get() < total && !failed.get()) {
+                            FetchItem it = q.getFetchItem();
+                            if (it == null) {
+                                Thread.yield();
+                                continue;
+                            }
+                            if (!seen.add(it.url())) {
+                                failed.set(true);
+                            }
+                            fetched.incrementAndGet();
+                            q.finishFetchItem(it, false);
+                        }
+                    }));
         }
         threads.forEach(Thread::start);
         for (Thread t : threads) {
@@ -429,16 +427,15 @@ class FetchItemQueuesTest {
         AtomicInteger done = new AtomicInteger();
         AtomicInteger lostRounds = new AtomicInteger();
         Thread other =
-                new Thread(
-                        () -> {
-                            for (int r = 1; r <= rounds; r++) {
-                                while (go.get() != r) {
-                                    Thread.onSpinWait();
-                                }
-                                q.getFetchItemQueue("a.net", small);
-                                done.set(r);
-                            }
-                        });
+                new Thread(() -> {
+                    for (int r = 1; r <= rounds; r++) {
+                        while (go.get() != r) {
+                            Thread.onSpinWait();
+                        }
+                        q.getFetchItemQueue("a.net", small);
+                        done.set(r);
+                    }
+                });
         other.start();
         for (int r = 1; r <= rounds; r++) {
             fiq.crawlDelay.set(0);

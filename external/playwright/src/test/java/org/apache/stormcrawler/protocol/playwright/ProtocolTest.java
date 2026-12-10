@@ -143,11 +143,10 @@ class ProtocolTest extends AbstractProtocolTest {
                         })
                 .start();
         await().atMost(2, TimeUnit.MINUTES)
-                .until(
-                        () ->
-                                !noException.booleanValue()
-                                        || (endTimeFirst.getObject() != null
-                                                && startTimeSecond.getObject() != null));
+                .until(() ->
+                        !noException.booleanValue()
+                                || (endTimeFirst.getObject() != null
+                                        && startTimeSecond.getObject() != null));
         Assertions.assertEquals(true, noException.booleanValue());
         Instant etf = (Instant) endTimeFirst.getObject();
         Instant sts = (Instant) startTimeSecond.getObject();

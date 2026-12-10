@@ -54,12 +54,11 @@ public abstract class SolrCloudContainerTest {
         started = true;
         environment
                 .getContainerByServiceName("solr")
-                .ifPresent(
-                        container -> {
-                            container.copyFileToContainer(
-                                    MountableFile.forHostPath(configsetsPath),
-                                    "/opt/solr/server/solr/configsets");
-                        });
+                .ifPresent(container -> {
+                    container.copyFileToContainer(
+                            MountableFile.forHostPath(configsetsPath),
+                            "/opt/solr/server/solr/configsets");
+                });
     }
 
     protected static String getZkConnect() {
@@ -71,36 +70,35 @@ public abstract class SolrCloudContainerTest {
     protected static void createCollection(String collectionName, int shards, int replicas) {
         environment
                 .getContainerByServiceName("solr")
-                .ifPresent(
-                        container -> {
-                            try {
-                                // Upload configuration to Zookeeper
-                                container.execInContainer(
-                                        "/opt/solr/bin/solr",
-                                        "zk",
-                                        "upconfig",
-                                        "--conf-name",
-                                        collectionName,
-                                        "--conf-dir",
-                                        "/opt/solr/server/solr/configsets/" + collectionName,
-                                        "--zk-host",
-                                        "zookeeper:2181");
+                .ifPresent(container -> {
+                    try {
+                        // Upload configuration to Zookeeper
+                        container.execInContainer(
+                                "/opt/solr/bin/solr",
+                                "zk",
+                                "upconfig",
+                                "--conf-name",
+                                collectionName,
+                                "--conf-dir",
+                                "/opt/solr/server/solr/configsets/" + collectionName,
+                                "--zk-host",
+                                "zookeeper:2181");
 
-                                // Create the collection
-                                container.execInContainer(
-                                        "/opt/solr/bin/solr",
-                                        "create",
-                                        "--name",
-                                        collectionName,
-                                        "--conf-name",
-                                        collectionName,
-                                        "--shards",
-                                        String.valueOf(shards),
-                                        "--replication-factor",
-                                        String.valueOf(replicas));
-                            } catch (Exception e) {
-                                LOG.error("Error while creating collection {}", collectionName, e);
-                            }
-                        });
+                        // Create the collection
+                        container.execInContainer(
+                                "/opt/solr/bin/solr",
+                                "create",
+                                "--name",
+                                collectionName,
+                                "--conf-name",
+                                collectionName,
+                                "--shards",
+                                String.valueOf(shards),
+                                "--replication-factor",
+                                String.valueOf(replicas));
+                    } catch (Exception e) {
+                        LOG.error("Error while creating collection {}", collectionName, e);
+                    }
+                });
     }
 }

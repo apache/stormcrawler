@@ -219,10 +219,8 @@ class AbstractStatusUpdaterBoltTest {
         when(context.registerCounter(anyString()))
                 .thenAnswer(invocation -> registry.counter(invocation.getArgument(0)));
         when(context.registerGauge(anyString(), any(Gauge.class)))
-                .thenAnswer(
-                        invocation ->
-                                registry.register(
-                                        invocation.getArgument(0), invocation.getArgument(1)));
+                .thenAnswer(invocation ->
+                        registry.register(invocation.getArgument(0), invocation.getArgument(1)));
         RecordingStatusUpdaterBolt b = newBolt(false, true, "v2", context);
 
         b.execute(discoveredTuple("http://example.org/a"));

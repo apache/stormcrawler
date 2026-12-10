@@ -131,13 +131,12 @@ class AsyncBulkProcessorRetryTest {
         OpenSearchAsyncClient client = mock(OpenSearchAsyncClient.class);
         AsyncBulkProcessorTest.stubMapper(client);
         when(client.bulk(any(BulkRequest.class)))
-                .thenAnswer(
-                        inv -> {
-                            CompletableFuture<BulkResponse> future = new CompletableFuture<>();
-                            requests.add(inv.getArgument(0));
-                            futures.add(future);
-                            return future;
-                        });
+                .thenAnswer(inv -> {
+                    CompletableFuture<BulkResponse> future = new CompletableFuture<>();
+                    requests.add(inv.getArgument(0));
+                    futures.add(future);
+                    return future;
+                });
         AsyncBulkProcessor.Builder builder =
                 new AsyncBulkProcessor.Builder(client, listener)
                         .setBulkActions(bulkActions)
@@ -145,12 +144,11 @@ class AsyncBulkProcessorRetryTest {
         if (manualRetries) {
             ScheduledExecutorService scheduler = mock(ScheduledExecutorService.class);
             when(scheduler.schedule(any(Runnable.class), anyLong(), any(TimeUnit.class)))
-                    .thenAnswer(
-                            inv -> {
-                                retries.add(inv.getArgument(0));
-                                delays.add(inv.getArgument(1));
-                                return mock(ScheduledFuture.class);
-                            });
+                    .thenAnswer(inv -> {
+                        retries.add(inv.getArgument(0));
+                        delays.add(inv.getArgument(1));
+                        return mock(ScheduledFuture.class);
+                    });
             builder.retryScheduler(scheduler);
         }
         AsyncBulkProcessor p = builder.build();
@@ -188,17 +186,16 @@ class AsyncBulkProcessorRetryTest {
             BulkOperation op = request.operations().get(i);
             int status = statuses[i];
             items.add(
-                    BulkResponseItem.of(
-                            b -> {
-                                b.operationType(OperationType.valueOf(op._kind().name()))
-                                        .index("idx")
-                                        .id(OpenSearchConnection.getBulkOperationId(op))
-                                        .status(status);
-                                if (status >= 300) {
-                                    b.error(e -> e.type("rejected_execution_exception"));
-                                }
-                                return b;
-                            }));
+                    BulkResponseItem.of(b -> {
+                        b.operationType(OperationType.valueOf(op._kind().name()))
+                                .index("idx")
+                                .id(OpenSearchConnection.getBulkOperationId(op))
+                                .status(status);
+                        if (status >= 300) {
+                            b.error(e -> e.type("rejected_execution_exception"));
+                        }
+                        return b;
+                    }));
         }
         boolean errors = Arrays.stream(statuses).anyMatch(s -> s >= 300);
         return BulkResponse.of(b -> b.took(1).errors(errors).items(items));
@@ -284,10 +281,9 @@ class AsyncBulkProcessorRetryTest {
 
     private static boolean flushThreadWaitsForAPermit() {
         return Thread.getAllStackTraces().keySet().stream()
-                .anyMatch(
-                        t ->
-                                t.getName().equals("AsyncBulkProcessor-flush")
-                                        && t.getState() == Thread.State.WAITING);
+                .anyMatch(t ->
+                        t.getName().equals("AsyncBulkProcessor-flush")
+                                && t.getState() == Thread.State.WAITING);
     }
 
     @Test
@@ -296,11 +292,10 @@ class AsyncBulkProcessorRetryTest {
         AsyncBulkProcessor p = processor(1, 60_000, false);
         p.add(index("a"));
         reply(0, 429);
-        CompletableFuture.runAsync(
-                () -> {
-                    await().atMost(Duration.ofSeconds(5)).until(() -> requests.size() == 2);
-                    reply(1, 200);
-                });
+        CompletableFuture.runAsync(() -> {
+            await().atMost(Duration.ofSeconds(5)).until(() -> requests.size() == 2);
+            reply(1, 200);
+        });
 
         assertTrue(p.awaitClose(5, TimeUnit.SECONDS));
         assertEquals(List.of("a:200"), statuses(outcomes.get(0)));
@@ -339,11 +334,10 @@ class AsyncBulkProcessorRetryTest {
                 MockedStatic<IndexCreation> ignored = mockStatic(IndexCreation.class)) {
             factory.when(() -> OpenSearchConnection.getBulkOperationId(any())).thenCallRealMethod();
             factory.when(() -> OpenSearchConnection.getConnection(any(), anyString(), any()))
-                    .thenAnswer(
-                            inv -> {
-                                delegate = inv.getArgument(2);
-                                return connection;
-                            });
+                    .thenAnswer(inv -> {
+                        delegate = inv.getArgument(2);
+                        return connection;
+                    });
             bolt.prepare(conf, TestUtil.getMockedTopologyContext(), new OutputCollector(output));
         }
         return bolt;

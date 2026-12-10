@@ -132,13 +132,9 @@ class StatusUpdaterBoltTest {
         }
         try {
             await().atMost(remaining, TimeUnit.MILLISECONDS)
-                    .until(
-                            () ->
-                                    output.getAckedTuples().stream()
-                                            .anyMatch(
-                                                    tuple ->
-                                                            tuple.getStringByField("url")
-                                                                    .equals(url)));
+                    .until(() ->
+                            output.getAckedTuples().stream()
+                                    .anyMatch(tuple -> tuple.getStringByField("url").equals(url)));
             return true;
         } catch (Exception e) {
             return false;
@@ -148,13 +144,9 @@ class StatusUpdaterBoltTest {
     private boolean isAcked(String url, long timeoutSeconds, TestOutputCollector collector) {
         try {
             await().atMost(timeoutSeconds, TimeUnit.SECONDS)
-                    .until(
-                            () ->
-                                    collector.getAckedTuples().stream()
-                                            .anyMatch(
-                                                    tuple ->
-                                                            tuple.getStringByField("url")
-                                                                    .equals(url)));
+                    .until(() ->
+                            collector.getAckedTuples().stream()
+                                    .anyMatch(tuple -> tuple.getStringByField("url").equals(url)));
             return true;
         } catch (Exception e) {
             return false;

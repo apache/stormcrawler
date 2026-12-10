@@ -70,15 +70,12 @@ class WaitAckCacheTest {
     }
 
     private static BulkResponseItem failedItem(String docId, int status) {
-        return BulkResponseItem.of(
-                b ->
-                        b.id(docId)
-                                .index("index")
-                                .status(status)
-                                .operationType(OperationType.Index)
-                                .error(
-                                        ErrorCause.of(
-                                                e -> e.type("test_error").reason("test failure"))));
+        return BulkResponseItem.of(b ->
+                b.id(docId)
+                        .index("index")
+                        .status(status)
+                        .operationType(OperationType.Index)
+                        .error(ErrorCause.of(e -> e.type("test_error").reason("test failure"))));
     }
 
     private static BulkResponse bulkResponse(BulkResponseItem... items) {
@@ -238,13 +235,10 @@ class WaitAckCacheTest {
         cache.addTuple("doc2", t2);
 
         BulkRequest request =
-                BulkRequest.of(
-                        b ->
-                                b.operations(
-                                        BulkOperation.of(
-                                                o -> o.delete(d -> d.index("index").id("doc1"))),
-                                        BulkOperation.of(
-                                                o -> o.delete(d -> d.index("index").id("doc2")))));
+                BulkRequest.of(b ->
+                        b.operations(
+                                BulkOperation.of(o -> o.delete(d -> d.index("index").id("doc1"))),
+                                BulkOperation.of(o -> o.delete(d -> d.index("index").id("doc2")))));
 
         cache.processFailedBulk(request, 1L, new Exception("connection lost"), failed::add);
 
@@ -261,16 +255,10 @@ class WaitAckCacheTest {
         cache.addTuple("doc1", t);
 
         BulkRequest request =
-                BulkRequest.of(
-                        b ->
-                                b.operations(
-                                        BulkOperation.of(
-                                                o ->
-                                                        o.delete(
-                                                                d ->
-                                                                        d.index("index")
-                                                                                .id(
-                                                                                        "doc_unknown")))));
+                BulkRequest.of(b ->
+                        b.operations(
+                                BulkOperation.of(
+                                        o -> o.delete(d -> d.index("index").id("doc_unknown")))));
 
         cache.processFailedBulk(request, 1L, new Exception("test"), failed::add);
 
@@ -293,16 +281,15 @@ class WaitAckCacheTest {
         // which accesses the cache and triggers Caffeine's cleanup
         await().atMost(5, TimeUnit.SECONDS)
                 .pollInterval(200, TimeUnit.MILLISECONDS)
-                .untilAsserted(
-                        () -> {
-                            // contains() accesses the cache which triggers cleanup
-                            cache.contains("doc1");
-                            // also try adding and invalidating a dummy entry to force maintenance
-                            Tuple dummy = mockTuple("http://dummy");
-                            cache.addTuple("_probe_", dummy);
-                            cache.invalidate("_probe_");
-                            assertFalse(evicted.isEmpty(), "Eviction callback should have fired");
-                        });
+                .untilAsserted(() -> {
+                    // contains() accesses the cache which triggers cleanup
+                    cache.contains("doc1");
+                    // also try adding and invalidating a dummy entry to force maintenance
+                    Tuple dummy = mockTuple("http://dummy");
+                    cache.addTuple("_probe_", dummy);
+                    cache.invalidate("_probe_");
+                    assertFalse(evicted.isEmpty(), "Eviction callback should have fired");
+                });
 
         assertTrue(evicted.contains(t));
     }

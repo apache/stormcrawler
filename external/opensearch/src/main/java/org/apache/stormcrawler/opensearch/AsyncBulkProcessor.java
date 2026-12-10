@@ -117,12 +117,11 @@ public final class AsyncBulkProcessor implements AutoCloseable {
     }
 
     private static ScheduledExecutorService daemonScheduler(String name) {
-        return Executors.newSingleThreadScheduledExecutor(
-                r -> {
-                    Thread t = new Thread(r, name);
-                    t.setDaemon(true);
-                    return t;
-                });
+        return Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, name);
+            t.setDaemon(true);
+            return t;
+        });
     }
 
     /**
@@ -232,27 +231,26 @@ public final class AsyncBulkProcessor implements AutoCloseable {
         } catch (Exception e) {
             future = CompletableFuture.failedFuture(e);
         }
-        future.whenComplete(
-                (response, throwable) -> {
-                    Throwable failure =
-                            throwable instanceof CompletionException && throwable.getCause() != null
-                                    ? throwable.getCause()
-                                    : throwable;
-                    BulkResponse result = null;
-                    if (failure == null) {
-                        try {
-                            final int[] rejected = bulk.merge(response, positions);
-                            if (rejected.length > 0 && bulk.retries < RETRY_DELAYS_MILLIS.length) {
-                                retry(bulk, rejected);
-                                return;
-                            }
-                            result = bulk.result(response);
-                        } catch (RuntimeException e) {
-                            failure = e;
-                        }
+        future.whenComplete((response, throwable) -> {
+            Throwable failure =
+                    throwable instanceof CompletionException && throwable.getCause() != null
+                            ? throwable.getCause()
+                            : throwable;
+            BulkResponse result = null;
+            if (failure == null) {
+                try {
+                    final int[] rejected = bulk.merge(response, positions);
+                    if (rejected.length > 0 && bulk.retries < RETRY_DELAYS_MILLIS.length) {
+                        retry(bulk, rejected);
+                        return;
                     }
-                    finish(bulk, result, failure);
-                });
+                    result = bulk.result(response);
+                } catch (RuntimeException e) {
+                    failure = e;
+                }
+            }
+            finish(bulk, result, failure);
+        });
     }
 
     private void retry(Bulk bulk, int[] positions) {

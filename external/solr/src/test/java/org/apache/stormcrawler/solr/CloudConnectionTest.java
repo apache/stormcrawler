@@ -108,36 +108,34 @@ class CloudConnectionTest extends SolrCloudContainerTest {
     private void startNode(int port) {
         environment
                 .getContainerByServiceName("solr")
-                .ifPresent(
-                        container -> {
-                            try {
-                                container.execInContainer(
-                                        "/opt/solr/bin/solr",
-                                        "start",
-                                        "-p",
-                                        Integer.toString(port),
-                                        "--solr-home",
-                                        "/var/solr/" + port,
-                                        "-z",
-                                        "zookeeper:2181");
-                            } catch (Exception e) {
-                                LOG.error("Error while starting Solr node {}", port, e);
-                            }
-                        });
+                .ifPresent(container -> {
+                    try {
+                        container.execInContainer(
+                                "/opt/solr/bin/solr",
+                                "start",
+                                "-p",
+                                Integer.toString(port),
+                                "--solr-home",
+                                "/var/solr/" + port,
+                                "-z",
+                                "zookeeper:2181");
+                    } catch (Exception e) {
+                        LOG.error("Error while starting Solr node {}", port, e);
+                    }
+                });
     }
 
     private void stopNode(int port) {
         environment
                 .getContainerByServiceName("solr")
-                .ifPresent(
-                        container -> {
-                            try {
-                                container.execInContainer(
-                                        "/opt/solr/bin/solr", "stop", "-p", Integer.toString(port));
-                            } catch (Exception e) {
-                                LOG.error("Error while stopping Solr node {}", port, e);
-                            }
-                        });
+                .ifPresent(container -> {
+                    try {
+                        container.execInContainer(
+                                "/opt/solr/bin/solr", "stop", "-p", Integer.toString(port));
+                    } catch (Exception e) {
+                        LOG.error("Error while stopping Solr node {}", port, e);
+                    }
+                });
     }
 
     private long getNumFound() {

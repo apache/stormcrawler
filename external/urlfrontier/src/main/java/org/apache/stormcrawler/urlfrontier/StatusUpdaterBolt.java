@@ -300,12 +300,11 @@ public class StatusUpdaterBolt extends AbstractStatusUpdaterBolt
         if (batching) {
             batchRequestObserver = newPutDiscoveredStream();
             batchFlusher =
-                    Executors.newSingleThreadScheduledExecutor(
-                            runnable -> {
-                                Thread thread = new Thread(runnable, "URLFrontier-batch-flusher");
-                                thread.setDaemon(true);
-                                return thread;
-                            });
+                    Executors.newSingleThreadScheduledExecutor(runnable -> {
+                        Thread thread = new Thread(runnable, "URLFrontier-batch-flusher");
+                        thread.setDaemon(true);
+                        return thread;
+                    });
             batchFlusher.scheduleWithFixedDelay(
                     this::flushBatchIfDue,
                     FLUSH_CHECK_INTERVAL_MS,
@@ -321,12 +320,11 @@ public class StatusUpdaterBolt extends AbstractStatusUpdaterBolt
 
                     @Override
                     public void beforeStart(ClientCallStreamObserver<URLItem> stream) {
-                        stream.setOnReadyHandler(
-                                () -> {
-                                    synchronized (flow) {
-                                        flow.notifyAll();
-                                    }
-                                });
+                        stream.setOnReadyHandler(() -> {
+                            synchronized (flow) {
+                                flow.notifyAll();
+                            }
+                        });
                     }
 
                     @Override
@@ -354,12 +352,11 @@ public class StatusUpdaterBolt extends AbstractStatusUpdaterBolt
                     @Override
                     public void beforeStart(ClientCallStreamObserver<DiscoveredBatch> stream) {
                         batchTransport = stream;
-                        stream.setOnReadyHandler(
-                                () -> {
-                                    synchronized (flow) {
-                                        flow.notifyAll();
-                                    }
-                                });
+                        stream.setOnReadyHandler(() -> {
+                            synchronized (flow) {
+                                flow.notifyAll();
+                            }
+                        });
                     }
 
                     @Override
