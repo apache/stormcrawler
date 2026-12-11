@@ -21,6 +21,8 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
@@ -97,7 +99,21 @@ public final class FetchTimeoutHelpers {
     }
 
     private final long timeoutSecs;
-    private final ThreadPoolExecutor helpers;
+    private final ExecutorService helpers;
+
+    /** The pool bound: also the number of permits. */
+    private final int bound;
+
+    /**
+     * The platform pool, null when the helpers are virtual threads ({@code
+     * fetcher.virtual.threads}).
+     */
+    private final ThreadPoolExecutor platformPool;
+
+    /** Calls currently running and the most there ever were: tracked for virtual helpers. */
+    private final AtomicInteger running = new AtomicInteger();
+
+    private final AtomicInteger peak = new AtomicInteger();
 
     /** One permit per helper: a call runs only if it gets one, and holds it until it completes. */
     private final Semaphore permits;
@@ -114,11 +130,19 @@ public final class FetchTimeoutHelpers {
                 ConfUtils.getInt(
                         conf, Constants.FETCH_TIMEOUT_HELPERS_PARAM_KEY, defaultMaxHelpers);
         final AtomicInteger helperNum = new AtomicInteger();
-        final int bound = Math.max(1, maxHelpers);
+        this.bound = Math.max(1, maxHelpers);
         this.permits = new Semaphore(bound);
+        if (ConfUtils.getBoolean(conf, "fetcher.virtual.threads", false)) {
+            // a virtual thread per call: the permits alone bound the calls in flight
+            this.platformPool = null;
+            this.helpers =
+                    Executors.newThreadPerTaskExecutor(
+                            Thread.ofVirtual().name(threadNamePrefix, 1).factory());
+            return;
+        }
         // core == max so a thread is started for every call while fewer than the bound exist;
         // the queue only ever holds a call whose helper is between two tasks
-        this.helpers =
+        this.platformPool =
                 new ThreadPoolExecutor(
                         bound,
                         bound,
@@ -131,7 +155,8 @@ public final class FetchTimeoutHelpers {
                             t.setDaemon(true);
                             return t;
                         });
-        this.helpers.allowCoreThreadTimeOut(true);
+        this.platformPool.allowCoreThreadTimeOut(true);
+        this.helpers = this.platformPool;
     }
 
     /** Registers the {@code fetchhelpers} gauge: number of helpers busy with a call. */
@@ -141,7 +166,7 @@ public final class FetchTimeoutHelpers {
 
     /** Number of calls in flight on the helpers, abandoned ones included. */
     int busy() {
-        return helpers.getMaximumPoolSize() - permits.availablePermits();
+        return bound - permits.availablePermits();
     }
 
     /** Whether a timeout is configured at all. */
@@ -156,12 +181,12 @@ public final class FetchTimeoutHelpers {
 
     /** Pool bound. */
     public int maxHelpers() {
-        return helpers.getMaximumPoolSize();
+        return bound;
     }
 
     /** Largest number of helper threads ever alive. */
     public int largestPoolSize() {
-        return helpers.getLargestPoolSize();
+        return platformPool != null ? platformPool.getLargestPoolSize() : peak.get();
     }
 
     /**
@@ -194,9 +219,12 @@ public final class FetchTimeoutHelpers {
                                     // released the permit and is not waiting for a result
                                     return null;
                                 }
+                                final int now = running.incrementAndGet();
+                                peak.accumulateAndGet(now, Math::max);
                                 try {
                                     return call.call();
                                 } finally {
+                                    running.decrementAndGet();
                                     permits.release();
                                 }
                             });
