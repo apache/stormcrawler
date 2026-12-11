@@ -494,13 +494,14 @@ public class FetcherBolt extends StatusEmitterBolt {
         Arrays.fill(beingFetched, "");
 
         for (int i = 0; i < threadCount; i++) {
-            if (startDelay > 0 && i > 0) {
+            if (startDelay > 0 && i > 0 && !virtualThreads) {
                 // short delay to avoid that DNS or other resources are temporarily
                 // exhausted by all threads fetching simultaneously the first pages
                 try {
                     Thread.sleep(startDelay);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
+                    break;
                 }
             }
             FetcherThread ft = new FetcherThread(conf, i);
@@ -566,10 +567,11 @@ public class FetcherBolt extends StatusEmitterBolt {
             while (this.activeThreads.get() + this.fetchQueues.numQueuedItems()
                     >= maxNumberUrlsInQueues) {
                 try {
-                    Thread.sleep(500);
+                    Thread.sleep(100);
                 } catch (InterruptedException e) {
                     LOG.error("Interrupted exception caught in execute method");
                     Thread.currentThread().interrupt();
+                    return; // Added return to stop processing if interrupted
                 }
                 LOG.debug(
                         "[Fetcher #{}] Threads : {}\tqueues : {}\tin_queues : {}",
