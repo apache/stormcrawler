@@ -298,57 +298,36 @@ public final class FetchItemQueues {
      * @throws InterruptedException if the thread is interrupted while waiting
      */
     public FetchItem takeFetchItem() throws InterruptedException {
-        while (true) {
-            // This blocks until a ticket is due
-            final QueueTicket ticket = ready.take();
-            final FetchItemQueue fiq = ticket.fiq();
-            final long now = System.currentTimeMillis();
-
-            if (!fiq.isReady(now)) {
-                // Re-schedule if it's not actually ready yet (shouldn't happen with take() but
-                // safe)
-                ready.add(new QueueTicket(fiq, fiq.getNextFetchTime()));
-                continue;
-            }
-
-            if (!fiq.hasFreeSlot()) {
-                fiq.scheduled.set(false);
-                // a slot freed meanwhile must not leave the queue without a ticket; otherwise
-                // finishFetchItem reschedules it
-                if (fiq.hasFreeSlot() && !fiq.queue.isEmpty()) {
-                    schedule(fiq, fiq.getNextFetchTime());
-                }
-                continue;
-            }
-
-            final FetchItem it = fiq.poll();
-            fiq.scheduled.set(false);
-
-            if (it == null) {
-                reapIfEmpty(fiq);
-                if (fiq.hasFreeSlot() && !fiq.queue.isEmpty()) {
-                    schedule(fiq, fiq.getNextFetchTime());
-                }
-                continue;
-            }
-
-            inQueues.decrementAndGet();
-            if (fiq.hasFreeSlot() && !fiq.queue.isEmpty()) {
-                // multi-threaded queue: let another thread pick the next one
-                schedule(fiq, fiq.getNextFetchTime());
-            }
-            return it;
-        }
+        return tryGetFetchItem(ready::take);
     }
 
     /**
      * Returns an item from a queue whose crawl delay has elapsed and which has a free slot, or null
      * if there is none right now.
+     *
+     * @return the fetched item
      */
     public FetchItem getFetchItem() {
+        try {
+            return tryGetFetchItem(ready::poll);
+        } catch (InterruptedException e) {
+            // If interrupted while polling, treat it as if nothing is due
+            Thread.currentThread().interrupt();
+            return null;
+        }
+    }
+
+    /**
+     * Common logic for retrieving a fetch item from a queue ticket.
+     *
+     * @param ticketProvider a provider that returns a ticket (either blocking or non-blocking)
+     * @return the fetched item, or null if the provider returned null (for non-blocking)
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private FetchItem tryGetFetchItem(TicketProvider ticketProvider) throws InterruptedException {
         // bounded so that a burst of stale tickets can not keep a thread busy for long
         for (int attempt = 0; attempt < 1000; attempt++) {
-            final QueueTicket ticket = ready.poll();
+            final QueueTicket ticket = ticketProvider.getTicket();
             if (ticket == null) {
                 // nothing is due: the head of the heap is the earliest queue
                 return null;
@@ -390,6 +369,11 @@ public final class FetchItemQueues {
             return it;
         }
         return null;
+    }
+
+    @FunctionalInterface
+    private interface TicketProvider {
+        QueueTicket getTicket() throws InterruptedException;
     }
 
     /** Number of fetch queues, including empty ones kept until their delay has elapsed. */
