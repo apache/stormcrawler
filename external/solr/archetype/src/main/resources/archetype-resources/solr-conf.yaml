@@ -21,13 +21,12 @@ config:
   # Solr spout and persistence bolt
   solr.status.url: "http://localhost:8983/solr/status"
   solr.status.bucket.field: host
-  # bucket.maxsize minus one is the number of hosts (groups) per query:
-  # 51 with the decrement gives 50 hosts, matching opensearch.status.max.buckets
-  solr.status.bucket.maxsize: 51
+  # number of hosts (groups) per query, matching opensearch.status.max.buckets
+  solr.status.max.buckets: 50
   solr.status.metadata.prefix: metadata
-  # max.results is the group.limit, i.e. URLs per host: 2 matches
+  # group.limit, i.e. URLs per host, matching
   # opensearch.status.max.urls.per.bucket
-  solr.status.max.results: 2
+  solr.status.max.urls.per.bucket: 2
 
   # the routing is done on the value of 'partition.url.mode'
   solr.status.routing.fieldname: "key"
