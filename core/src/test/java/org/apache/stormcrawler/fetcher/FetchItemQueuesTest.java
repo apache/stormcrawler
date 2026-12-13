@@ -624,6 +624,49 @@ class FetchItemQueuesTest {
 
     @Test
     @Timeout(value = 10, unit = TimeUnit.SECONDS)
+    void takeFetchItemKeepsWaitingAfterManyDrainedQueues() throws Exception {
+        FetchItemQueues q = queues("fetcher.server.delay", 0.3f);
+        // more hosts than the stale tickets a single pass over the ready queue goes through
+        final int hosts = 1001;
+        for (int i = 0; i < hosts; i++) {
+            add(q, "http://h" + i + ".net/1");
+        }
+        for (int i = 0; i < hosts; i++) {
+            FetchItem it = q.getFetchItem();
+            Assertions.assertNotNull(it);
+            // the drained queue keeps a ticket until its delay has elapsed
+            q.finishFetchItem(it, false);
+        }
+        FetchItem[] taken = new FetchItem[1];
+        AtomicBoolean returned = new AtomicBoolean(false);
+        Thread worker =
+                new Thread(
+                        () -> {
+                            try {
+                                taken[0] = q.takeFetchItem();
+                                returned.set(true);
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                            }
+                        });
+        worker.start();
+
+        // the worker reaps the drained queues as their tickets come due
+        long deadline = System.currentTimeMillis() + 5000;
+        while (q.numQueues() > 0 && !returned.get() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10);
+        }
+        Assertions.assertFalse(returned.get(), "returned without an item");
+        Assertions.assertEquals(0, q.numQueues());
+
+        add(q, "http://late.net/1");
+        worker.join(3000);
+        Assertions.assertNotNull(taken[0]);
+        Assertions.assertEquals("http://late.net/1", taken[0].url());
+    }
+
+    @Test
+    @Timeout(value = 10, unit = TimeUnit.SECONDS)
     void addDuringPollIsNotRefusedAtTheSizeBound() throws Exception {
         FetchItemQueues q = queues("fetcher.server.delay", 0.0f);
         CountDownLatch inPoll = new CountDownLatch(1);

@@ -298,7 +298,12 @@ public final class FetchItemQueues {
      * @throws InterruptedException if the thread is interrupted while waiting
      */
     public FetchItem takeFetchItem() throws InterruptedException {
-        return tryGetFetchItem(ready::take);
+        FetchItem it;
+        do {
+            // the bound on stale tickets only ends this pass, take() waits for the next one
+            it = tryGetFetchItem(ready::take);
+        } while (it == null);
+        return it;
     }
 
     /**
@@ -321,7 +326,8 @@ public final class FetchItemQueues {
      * Common logic for retrieving a fetch item from a queue ticket.
      *
      * @param ticketProvider a provider that returns a ticket (either blocking or non-blocking)
-     * @return the fetched item, or null if the provider returned null (for non-blocking)
+     * @return the fetched item, or null if the provider returned null (for non-blocking) or none of
+     *     the tickets looked at yielded an item
      * @throws InterruptedException if the thread is interrupted
      */
     private FetchItem tryGetFetchItem(TicketProvider ticketProvider) throws InterruptedException {
