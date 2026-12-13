@@ -25,6 +25,10 @@ config:
   fetcher.queue.mode: "byHost"
   fetcher.threads.per.queue: 1
   fetcher.threads.number: 10
+  # run the fetcher threads (and the helper threads of fetcher.thread.timeout)
+  # as virtual threads: allows a much higher fetcher.threads.number. Requires
+  # Java 21+
+  fetcher.virtual.threads: false
   fetcher.threads.start.delay: 10
   fetcher.max.urls.in.queues: -1
   fetcher.max.queue.size: -1

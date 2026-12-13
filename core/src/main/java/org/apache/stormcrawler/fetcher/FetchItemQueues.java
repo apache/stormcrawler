@@ -44,9 +44,10 @@ import org.slf4j.LoggerFactory;
  * provides items eligible for fetching from any queue.
  *
  * <p>Queues are kept in a {@link ConcurrentHashMap} and the ones which may have an item ready are
- * referenced from a {@link DelayQueue} ordered by their next fetch time: taking an item is O(log n)
- * and does not require a global lock, so the executor thread adding URLs is never blocked by the
- * fetcher threads.
+ * referenced from a {@link DelayQueue} ordered by their next fetch time: taking an item is O(log
+ * n). Fetcher threads block in {@link #takeFetchItem()} until a queue is due. The {@link
+ * DelayQueue} has a single internal lock, shared with the executor thread adding URLs, but it is
+ * only held for a heap operation, never while waiting or fetching.
  *
  * <p>For internal use only. Not part of StormCrawler's public API.
  */
@@ -290,13 +291,49 @@ public final class FetchItemQueues {
     }
 
     /**
+     * Returns an item from a queue whose crawl delay has elapsed and which has a free slot, or
+     * blocks until an item is ready and available.
+     *
+     * @return the fetched item
+     * @throws InterruptedException if the thread is interrupted while waiting
+     */
+    public FetchItem takeFetchItem() throws InterruptedException {
+        FetchItem it;
+        do {
+            // the bound on stale tickets only ends this pass, take() waits for the next one
+            it = tryGetFetchItem(ready::take);
+        } while (it == null);
+        return it;
+    }
+
+    /**
      * Returns an item from a queue whose crawl delay has elapsed and which has a free slot, or null
      * if there is none right now.
+     *
+     * @return the fetched item
      */
     public FetchItem getFetchItem() {
+        try {
+            return tryGetFetchItem(ready::poll);
+        } catch (InterruptedException e) {
+            // If interrupted while polling, treat it as if nothing is due
+            Thread.currentThread().interrupt();
+            return null;
+        }
+    }
+
+    /**
+     * Common logic for retrieving a fetch item from a queue ticket.
+     *
+     * @param ticketProvider a provider that returns a ticket (either blocking or non-blocking)
+     * @return the fetched item, or null if the provider returned null (for non-blocking) or none of
+     *     the tickets looked at yielded an item
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private FetchItem tryGetFetchItem(TicketProvider ticketProvider) throws InterruptedException {
         // bounded so that a burst of stale tickets can not keep a thread busy for long
         for (int attempt = 0; attempt < 1000; attempt++) {
-            final QueueTicket ticket = ready.poll();
+            final QueueTicket ticket = ticketProvider.getTicket();
             if (ticket == null) {
                 // nothing is due: the head of the heap is the earliest queue
                 return null;
@@ -338,6 +375,11 @@ public final class FetchItemQueues {
             return it;
         }
         return null;
+    }
+
+    @FunctionalInterface
+    private interface TicketProvider {
+        QueueTicket getTicket() throws InterruptedException;
     }
 
     /** Number of fetch queues, including empty ones kept until their delay has elapsed. */
