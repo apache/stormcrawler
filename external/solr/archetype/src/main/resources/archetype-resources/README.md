@@ -41,19 +41,23 @@ In the case of the `MetricsConsumer` class a couple of additional configuration 
 
 #### SolrSpout
 
-For the `SolrSpout` class a couple of additional configuration parameters are available to guarantee some *diversity* in the URLs fetched from Solr, in the case that you want to have better coverage of your URLs. This is done using the [collapse and expand](https://cwiki.apache.org/confluence/display/solr/Collapse+and+Expand+Results) feature available in Solr.
+For the `SolrSpout` class a couple of additional configuration parameters are available to guarantee some *diversity* in the URLs fetched from Solr, in the case that you want to have better coverage of your URLs. This is done using Solr's [result grouping](https://solr.apache.org/guide/solr/latest/query-guide/result-grouping.html) feature.
 
-* `solr.status.bucket.field`: Field to be used to collapse the documents.
-* `solr.status.bucket.maxsize`: Amount of documents to return for each *bucket*.
+* `solr.status.bucket.field`: Field to be used to group the documents.
+* `solr.status.max.buckets`: Maximum number of host groups (buckets) returned per query. Defaults to `4` when unset.
+* `solr.status.max.urls.per.bucket`: Maximum number of URLs returned per bucket (`group.limit`). Defaults to `10` when unset.
 
 For instance if you are crawling URLs from different domains, perhaps is of your interest to *balance* the amount of URLs to be processed from each domain, instead of crawling all the available URLs from one domain and then the other.
 
-For this scenario you'll want to collapse on the `host` field (that already is indexed by the `StatusUpdaterBolt`) and perhaps you just want to crawl 100 URLs per domain. For this case is enough to add this to your configuration:
+For this scenario you'll want to group on the `host` field (that already is indexed by the `StatusUpdaterBolt`) and choose how many host groups and URLs per host each query returns. For example, the default archetype configuration requests 50 host groups with 2 URLs each:
 
 ```yaml
 solr.status.bucket.field: host
-solr.status.bucket.maxsize: 100
+solr.status.max.buckets: 50
+solr.status.max.urls.per.bucket: 2
 ```
+
+The previous `solr.status.bucket.maxsize` and `solr.status.max.results` properties are still read as deprecated fallbacks with a warning (`solr.status.bucket.maxsize` maps to `solr.status.max.buckets - 1`).
 
 This feature can be combined with the [partition features](https://github.com/apache/stormcrawler/wiki/Configuration#fetching-and-partitioning) provided by StormCrawler to balance the crawling process and not just the URL coverage.
 

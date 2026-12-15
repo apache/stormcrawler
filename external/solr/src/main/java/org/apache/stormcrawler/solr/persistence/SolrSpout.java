@@ -58,8 +58,7 @@ public class SolrSpout extends AbstractQueryingSpout {
     private static final String SolrMaxBucketsParam = "solr.status.max.buckets";
     private static final String SolrMetadataPrefix = "solr.status.metadata.prefix";
     private static final String SolrMaxResultsParam = "solr.status.max.results";
-    private static final String SolrMaxUrlsPerBucketParam =
-            "solr.status.max.urls.per.bucket";
+    private static final String SolrMaxUrlsPerBucketParam = "solr.status.max.urls.per.bucket";
 
     private static final String SolrShardsParamName = Constants.PARAMPREFIX + "%s.routing.shards";
 
@@ -120,9 +119,9 @@ public class SolrSpout extends AbstractQueryingSpout {
     }
 
     /**
-     * Resolves the number of host groups (buckets) per query. The deprecated
-     * {@code solr.status.bucket.maxsize} counts the first hit of every group
-     * separately, hence the {@code - 1} when falling back to it.
+     * Resolves the number of host groups (buckets) per query. The deprecated {@code
+     * solr.status.bucket.maxsize} counts the first hit of every group separately, hence the {@code
+     * - 1} when falling back to it.
      */
     static int resolveMaxBuckets(Map<String, Object> stormConf) {
         if (stormConf.containsKey(SolrMaxBucketsParam)) {
