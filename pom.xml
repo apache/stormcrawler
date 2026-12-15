@@ -87,7 +87,7 @@ under the License.
              jar on the worker classpath, so it is what the AWS SDK and Solr run with. Keep it in
              step with Storm -->
         <netty.version>4.2.21.Final</netty.version>
-        <git-code-format-maven-plugin.version>6.2</git-code-format-maven-plugin.version>
+        <git-code-format-maven-plugin.version>6.3</git-code-format-maven-plugin.version>
         <testcontainers.version>1.21.4</testcontainers.version>
         <awaitility.version>4.4.0</awaitility.version>
         <maven.mojo.license.plugin>2.10.0</maven.mojo.license.plugin>

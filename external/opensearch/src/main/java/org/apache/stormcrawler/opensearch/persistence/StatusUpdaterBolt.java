@@ -269,28 +269,24 @@ public class StatusUpdaterBolt extends AbstractStatusUpdaterBolt
         BulkOperation op;
         if (create) {
             op =
-                    BulkOperation.of(
-                            b ->
-                                    b.create(
-                                            c -> {
-                                                c.index(targetIndex).id(documentID).document(doc);
-                                                if (routing != null) {
-                                                    c.routing(routing);
-                                                }
-                                                return c;
-                                            }));
+                    BulkOperation.of(b ->
+                            b.create(c -> {
+                                c.index(targetIndex).id(documentID).document(doc);
+                                if (routing != null) {
+                                    c.routing(routing);
+                                }
+                                return c;
+                            }));
         } else {
             op =
-                    BulkOperation.of(
-                            b ->
-                                    b.index(
-                                            idx -> {
-                                                idx.index(targetIndex).id(documentID).document(doc);
-                                                if (routing != null) {
-                                                    idx.routing(routing);
-                                                }
-                                                return idx;
-                                            }));
+                    BulkOperation.of(b ->
+                            b.index(idx -> {
+                                idx.index(targetIndex).id(documentID).document(doc);
+                                if (routing != null) {
+                                    idx.routing(routing);
+                                }
+                                return idx;
+                            }));
         }
 
         waitAck.addTuple(documentID, tuple);

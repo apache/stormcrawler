@@ -228,12 +228,11 @@ public class SpoutBenchmark {
 
         // reports the throughput at regular intervals
         ScheduledExecutorService reporter =
-                Executors.newSingleThreadScheduledExecutor(
-                        r -> {
-                            Thread t = new Thread(r, "SpoutBenchmark-reporter");
-                            t.setDaemon(true);
-                            return t;
-                        });
+                Executors.newSingleThreadScheduledExecutor(r -> {
+                    Thread t = new Thread(r, "SpoutBenchmark-reporter");
+                    t.setDaemon(true);
+                    return t;
+                });
         AtomicLong lastUnique = new AtomicLong();
         AtomicLong lastReport = new AtomicLong(start);
         reporter.scheduleAtFixedRate(

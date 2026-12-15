@@ -179,28 +179,25 @@ public class WaitAckCache {
 
         var idsToBulkItems =
                 response.items().stream()
-                        .map(
-                                bir -> {
-                                    var error = bir.error();
-                                    boolean failed = false;
-                                    if (error != null) {
-                                        if (bir.status() == 409) {
-                                            if (conflictCounter != null) {
-                                                conflictCounter.scope("doc_conflicts").incrBy(1);
-                                            }
-                                            log.debug("Doc conflict ID {}", bir.id());
-                                        } else {
-                                            log.error(
-                                                    "Bulk item failure ID {}: {}",
-                                                    bir.id(),
-                                                    error.reason() != null
-                                                            ? error.reason()
-                                                            : error.type());
-                                            failed = true;
-                                        }
+                        .map(bir -> {
+                            var error = bir.error();
+                            boolean failed = false;
+                            if (error != null) {
+                                if (bir.status() == 409) {
+                                    if (conflictCounter != null) {
+                                        conflictCounter.scope("doc_conflicts").incrBy(1);
                                     }
-                                    return new BulkItemResponseToFailedFlag(bir, failed);
-                                })
+                                    log.debug("Doc conflict ID {}", bir.id());
+                                } else {
+                                    log.error(
+                                            "Bulk item failure ID {}: {}",
+                                            bir.id(),
+                                            error.reason() != null ? error.reason() : error.type());
+                                    failed = true;
+                                }
+                            }
+                            return new BulkItemResponseToFailedFlag(bir, failed);
+                        })
                         .collect(
                                 // https://github.com/apache/stormcrawler/issues/832
                                 Collectors.groupingBy(

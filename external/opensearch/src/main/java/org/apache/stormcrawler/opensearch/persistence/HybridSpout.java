@@ -108,30 +108,20 @@ public class HybridSpout extends AggregationSpout implements EmptyQueueListener 
                         .index(indexName)
                         .size(bufferReloadSize)
                         .trackTotalHits(t -> t.enabled(false))
-                        .query(
-                                q ->
-                                        q.bool(
-                                                b ->
-                                                        b.filter(
-                                                                        f ->
-                                                                                f.range(
-                                                                                        r ->
-                                                                                                r.field(
-                                                                                                                "nextFetchDate")
-                                                                                                        .lte(
-                                                                                                                JsonData
-                                                                                                                        .of(
-                                                                                                                                formattedQueryDate))))
-                                                                .filter(
-                                                                        f ->
-                                                                                f.term(
-                                                                                        t ->
-                                                                                                t.field(
-                                                                                                                partitionField)
-                                                                                                        .value(
-                                                                                                                FieldValue
-                                                                                                                        .of(
-                                                                                                                                queueName))))));
+                        .query(q ->
+                                q.bool(b ->
+                                        b.filter(f ->
+                                                        f.range(r ->
+                                                                r.field("nextFetchDate")
+                                                                        .lte(
+                                                                                JsonData.of(
+                                                                                        formattedQueryDate))))
+                                                .filter(f ->
+                                                        f.term(t ->
+                                                                t.field(partitionField)
+                                                                        .value(
+                                                                                FieldValue.of(
+                                                                                        queueName))))));
 
         // sort within a bucket
         for (String bsf : bucketSortField) {
@@ -166,12 +156,11 @@ public class HybridSpout extends AggregationSpout implements EmptyQueueListener 
                         },
                         queryExecutor)
                 .thenAccept(hrl::handleResponse)
-                .exceptionally(
-                        e -> {
-                            Throwable cause = e instanceof CompletionException ? e.getCause() : e;
-                            LOG.error("Exception with OpenSearch query", cause);
-                            return null;
-                        });
+                .exceptionally(e -> {
+                    Throwable cause = e instanceof CompletionException ? e.getCause() : e;
+                    LOG.error("Exception with OpenSearch query", cause);
+                    return null;
+                });
     }
 
     /** Overrides the handling of responses for aggregations. */

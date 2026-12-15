@@ -156,15 +156,14 @@ class MultiProxyManagerTest {
         List<Future<Set<SCProxy>>> futures = new ArrayList<>();
         for (int t = 0; t < threads; t++) {
             futures.add(
-                    executor.submit(
-                            () -> {
-                                Set<SCProxy> seen = new HashSet<>();
-                                start.await();
-                                for (int i = 0; i < callsPerThread; i++) {
-                                    seen.add(pm.getProxy(null).get());
-                                }
-                                return seen;
-                            }));
+                    executor.submit(() -> {
+                        Set<SCProxy> seen = new HashSet<>();
+                        start.await();
+                        for (int i = 0; i < callsPerThread; i++) {
+                            seen.add(pm.getProxy(null).get());
+                        }
+                        return seen;
+                    }));
         }
         start.countDown();
 

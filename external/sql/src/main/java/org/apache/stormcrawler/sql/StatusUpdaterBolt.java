@@ -105,9 +105,9 @@ public class StatusUpdaterBolt extends AbstractStatusUpdaterBolt {
 
         final String baseColumns =
                 """
-                                (url, status, nextfetchdate, metadata, bucket, host)
-                                VALUES (?, ?, ?, ?, ?, ?)
-                             """;
+                   (url, status, nextfetchdate, metadata, bucket, host)
+                   VALUES (?, ?, ?, ?, ?, ?)
+                """;
 
         final String updateQuery =
                 String.format(Locale.ROOT, "REPLACE INTO %s %s", tableName, baseColumns);
@@ -250,21 +250,19 @@ public class StatusUpdaterBolt extends AbstractStatusUpdaterBolt {
             long end = System.currentTimeMillis();
 
             LOG.info("Batched {} inserts executed in {} msec", currentBatchSize, end - start);
-            waitingAck.forEach(
-                    (k, v) -> {
-                        for (Tuple t : v) {
-                            super.ack(t, k);
-                        }
-                    });
+            waitingAck.forEach((k, v) -> {
+                for (Tuple t : v) {
+                    super.ack(t, k);
+                }
+            });
         } catch (SQLException e) {
             LOG.error(e.getMessage(), e);
             // fail the entire batch
-            waitingAck.forEach(
-                    (k, v) -> {
-                        for (Tuple t : v) {
-                            super.collector.fail(t);
-                        }
-                    });
+            waitingAck.forEach((k, v) -> {
+                for (Tuple t : v) {
+                    super.collector.fail(t);
+                }
+            });
         }
 
         lastInsertBatchTime = System.currentTimeMillis();

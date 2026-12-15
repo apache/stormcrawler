@@ -169,33 +169,19 @@ class AsyncBulkProcessorHttpTest {
         doc.put("content", "line1\nline2\t\u0001   </script> \"q\" \\");
         doc.put("metadata", metadata);
         Script script =
-                Script.of(
-                        s ->
-                                s.inline(
-                                        in ->
-                                                in.source("ctx._source.n += params.n")
-                                                        .params("n", JsonData.of(5))));
+                Script.of(s ->
+                        s.inline(in ->
+                                in.source("ctx._source.n += params.n")
+                                        .params("n", JsonData.of(5))));
         List<BulkOperation> operations =
                 List.of(
                         BulkOperation.of(b -> b.index(i -> i.index("idx").id("é").document(doc))),
                         BulkOperation.of(b -> b.create(c -> c.index("idx").id("c").document(doc))),
                         BulkOperation.of(b -> b.update(u -> u.index("idx").id("v").document(doc))),
-                        BulkOperation.of(
-                                b ->
-                                        b.update(
-                                                u ->
-                                                        u.index("idx")
-                                                                .id("u")
-                                                                .document(doc)
-                                                                .upsert(doc))),
-                        BulkOperation.of(
-                                b ->
-                                        b.update(
-                                                u ->
-                                                        u.index("idx")
-                                                                .id("s")
-                                                                .script(script)
-                                                                .upsert(doc))),
+                        BulkOperation.of(b ->
+                                b.update(u -> u.index("idx").id("u").document(doc).upsert(doc))),
+                        BulkOperation.of(b ->
+                                b.update(u -> u.index("idx").id("s").script(script).upsert(doc))),
                         BulkOperation.of(b -> b.delete(d -> d.index("idx").id("d"))));
 
         for (int i = 0; i < operations.size(); i++) {

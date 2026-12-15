@@ -82,12 +82,10 @@ class IndexerBoltTest extends SolrContainerTest {
         when(tuple.getValueByField("metadata")).thenReturn(metadata);
         bolt.execute(tuple);
 
-        return executorService.submit(
-                () -> {
-                    await().atMost(30, TimeUnit.SECONDS)
-                            .until(() -> output.getAckedTuples().size() > 0);
-                    return output.getAckedTuples().size();
-                });
+        return executorService.submit(() -> {
+            await().atMost(30, TimeUnit.SECONDS).until(() -> output.getAckedTuples().size() > 0);
+            return output.getAckedTuples().size();
+        });
     }
 
     @Test

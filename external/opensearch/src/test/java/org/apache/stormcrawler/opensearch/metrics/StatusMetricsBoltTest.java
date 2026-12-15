@@ -37,10 +37,8 @@ class StatusMetricsBoltTest {
     @Test
     void statusCountsCanBeSentToAMetricsConsumerInAnotherWorker() {
         final Kryo kryo = stormKryo();
-        assertDoesNotThrow(
-                () ->
-                        kryo.writeClassAndObject(
-                                new Output(1024), new StatusMetricsBolt().statusCounts()));
+        assertDoesNotThrow(() ->
+                kryo.writeClassAndObject(new Output(1024), new StatusMetricsBolt().statusCounts()));
     }
 
     @Test

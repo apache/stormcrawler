@@ -191,30 +191,24 @@ public class IndexerBolt extends AbstractIndexerBolt implements AsyncBulkProcess
             final BulkOperation op;
             if (create) {
                 op =
-                        BulkOperation.of(
-                                b ->
-                                        b.create(
-                                                c -> {
-                                                    c.index(targetIndex).id(docID).document(source);
-                                                    if (pipeline != null) {
-                                                        c.pipeline(pipeline);
-                                                    }
-                                                    return c;
-                                                }));
+                        BulkOperation.of(b ->
+                                b.create(c -> {
+                                    c.index(targetIndex).id(docID).document(source);
+                                    if (pipeline != null) {
+                                        c.pipeline(pipeline);
+                                    }
+                                    return c;
+                                }));
             } else {
                 op =
-                        BulkOperation.of(
-                                b ->
-                                        b.index(
-                                                idx -> {
-                                                    idx.index(targetIndex)
-                                                            .id(docID)
-                                                            .document(source);
-                                                    if (pipeline != null) {
-                                                        idx.pipeline(pipeline);
-                                                    }
-                                                    return idx;
-                                                }));
+                        BulkOperation.of(b ->
+                                b.index(idx -> {
+                                    idx.index(targetIndex).id(docID).document(source);
+                                    if (pipeline != null) {
+                                        idx.pipeline(pipeline);
+                                    }
+                                    return idx;
+                                }));
             }
 
             waitAck.addTuple(docID, tuple);
