@@ -489,8 +489,8 @@ See the link:https://github.com/apache/stormcrawler/tree/main/external/solr[solr
 | solr.status.url | - | Solr collection URL for status storage.
 | solr.status.zkhost | - | ZooKeeper host for SolrCloud status (alternative to URL).
 | solr.status.collection | - | SolrCloud collection name for status.
-| solr.status.bucket.field | host | Field used for bucketing in SolrSpout.
-| solr.status.max.buckets | 4 | Maximum number of host groups (buckets) returned per query. Deprecated `solr.status.bucket.maxsize` is still read as a fallback (its value minus one).
+| solr.status.bucket.field | - | Field used for bucketing in SolrSpout.
+| solr.status.max.buckets | 4 | Maximum number of host groups (buckets) returned per query. Without `solr.status.bucket.field` the query is not grouped and this value is the number of URLs returned per query. Deprecated `solr.status.bucket.maxsize` is still read as a fallback (its value minus one).
 | solr.status.max.urls.per.bucket | 10 | Maximum number of URLs returned per bucket (`group.limit`). Deprecated `solr.status.max.results` is still read as a fallback.
 | solr.status.metadata.prefix | metadata | Prefix for metadata fields in Solr.
 | solr.metrics.url | - | Solr collection URL for metrics.
