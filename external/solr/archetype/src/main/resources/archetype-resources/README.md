@@ -57,7 +57,7 @@ solr.status.max.buckets: 50
 solr.status.max.urls.per.bucket: 2
 ```
 
-The previous `solr.status.bucket.maxsize` and `solr.status.max.results` properties are still read as deprecated fallbacks with a warning (`solr.status.max.buckets` gets the old `solr.status.bucket.maxsize` value minus one). Without `solr.status.bucket.field` the query is not grouped, and `solr.status.max.buckets` is then simply the number of URLs returned per query.
+The previous `solr.status.bucket.maxsize` and `solr.status.max.results` properties are still read as deprecated fallbacks with a warning (`solr.status.max.buckets` gets the old `solr.status.bucket.maxsize` value minus one). Without `solr.status.bucket.field` the query is not grouped, and `solr.status.max.urls.per.bucket` is then the maximum number of URLs returned per query.
 
 This feature can be combined with the [partition features](https://github.com/apache/stormcrawler/wiki/Configuration#fetching-and-partitioning) provided by StormCrawler to balance the crawling process and not just the URL coverage.
 

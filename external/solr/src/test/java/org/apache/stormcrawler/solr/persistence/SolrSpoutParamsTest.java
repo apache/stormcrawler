@@ -29,7 +29,7 @@ class SolrSpoutParamsTest {
     void newKeysTakePrecedence() {
         Map<String, Object> conf = new HashMap<>();
         conf.put("solr.status.max.buckets", 50);
-        conf.put("solr.status.bucket.maxsize", 51);
+        conf.put("solr.status.bucket.maxsize", 5);
         conf.put("solr.status.max.urls.per.bucket", 2);
         conf.put("solr.status.max.results", 7);
         assertEquals(50, SolrSpout.resolveMaxBuckets(conf));
