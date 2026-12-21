@@ -43,7 +43,7 @@ under the License.
         <snakeyaml.version>2.7</snakeyaml.version>
         <commons.lang.version>3.22.0</commons.lang.version>
         <wiremock.version>3.13.2</wiremock.version>
-        <rometools.version>2.1.0</rometools.version>
+        <rometools.version>2.1.2</rometools.version>
         <cli.version>1.11.0</cli.version>
         <okhttp.version>5.5.1</okhttp.version>
         <caffeine.version>3.3.1</caffeine.version>
