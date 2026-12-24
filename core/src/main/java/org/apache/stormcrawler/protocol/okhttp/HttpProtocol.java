@@ -49,8 +49,6 @@ import okhttp3.CompressionInterceptor;
 import okhttp3.Connection;
 import okhttp3.ConnectionPool;
 import okhttp3.Credentials;
-import okhttp3.EventListener;
-import okhttp3.EventListener.Factory;
 import okhttp3.Gzip;
 import okhttp3.Handshake;
 import okhttp3.Headers;
@@ -126,8 +124,9 @@ public class HttpProtocol extends AbstractHttpProtocol {
 
     private final List<KeyValue> customRequestHeaders = new LinkedList<>();
 
-    // track the time spent for each URL in DNS resolution
-    private final Map<String, Long> DNStimes = new ConcurrentHashMap<>();
+    // what each call spent getting a connection: DNS, pool reuse, TLS handshake
+    private final Map<String, ConnectionEventListener.ConnectionStats> connectionStats =
+            new ConcurrentHashMap<>();
 
     // makes sure that a missing cookie origin is reported once and not for every url
     private final AtomicBoolean missingCookieOriginLogged = new AtomicBoolean();
@@ -457,13 +456,7 @@ public class HttpProtocol extends AbstractHttpProtocol {
             builder.hostnameVerifier((hostname, session) -> true);
         }
 
-        builder.eventListenerFactory(
-                new Factory() {
-                    @Override
-                    public EventListener create(Call call) {
-                        return new DNSResolutionListener(DNStimes);
-                    }
-                });
+        builder.eventListenerFactory(call -> new ConnectionEventListener(connectionStats));
 
         // enable support for Zstd, Brotli, Gzip Content-Encoding
         builder.addInterceptor(
@@ -864,7 +857,7 @@ public class HttpProtocol extends AbstractHttpProtocol {
                 try {
                     lastResponse = call.execute();
                 } catch (IOException | RuntimeException e) {
-                    DNStimes.remove(call.toString());
+                    connectionStats.remove(call.toString());
                     throw e;
                 }
 
@@ -1025,14 +1018,15 @@ public class HttpProtocol extends AbstractHttpProtocol {
                 LOG.warn("HTTP content trimmed to {} (reason: {})", bytes.length, trimmed.get());
             }
 
-            final Long dnsResolution = DNStimes.remove(executedCall.toString());
-            if (dnsResolution != null) {
-                responsemetadata.setValue("metrics.dns.resolution.msec", dnsResolution.toString());
+            final ConnectionEventListener.ConnectionStats stats =
+                    connectionStats.remove(executedCall.toString());
+            if (stats != null) {
+                addConnectionMetrics(responsemetadata, stats);
             }
             // drop intermediate hops' timing entries: only the final hop is reported
             for (Call hopCall : hopCalls) {
                 if (hopCall != executedCall) {
-                    DNStimes.remove(hopCall.toString());
+                    connectionStats.remove(hopCall.toString());
                 }
             }
 
@@ -1049,10 +1043,31 @@ public class HttpProtocol extends AbstractHttpProtocol {
                 lastResponse.close();
             }
             // exception paths: no response to report from, but the hops'
-            // DNS entries must not accumulate over a long crawl
+            // connection entries must not accumulate over a long crawl
             for (Call hopCall : hopCalls) {
-                DNStimes.remove(hopCall.toString());
+                connectionStats.remove(hopCall.toString());
             }
+        }
+    }
+
+    /**
+     * Reports what the call spent getting its connection. The fetcher bolts average every value
+     * under the {@code metrics.} prefix per document, so the mean of {@code connection.reused},
+     * which is 1 or 0, is the share of fetches served by a connection from the pool. The DNS and
+     * TLS times are only there for a fetch which resolved the host or opened a TLS connection. With
+     * http.allow.redirects on: a redirect to the same host comes back as connection.reused=1 even
+     * when the pool was empty, since only the last hop is reported.
+     */
+    private static void addConnectionMetrics(
+            Metadata metadata, ConnectionEventListener.ConnectionStats stats) {
+        if (stats.dnsMillis != null) {
+            metadata.setValue("metrics.dns.resolution.msec", stats.dnsMillis.toString());
+        }
+        if (stats.reused != null) {
+            metadata.setValue("metrics.connection.reused", stats.reused ? "1" : "0");
+        }
+        if (stats.tlsMillis != null) {
+            metadata.setValue("metrics.tls.handshake.msec", stats.tlsMillis.toString());
         }
     }
 

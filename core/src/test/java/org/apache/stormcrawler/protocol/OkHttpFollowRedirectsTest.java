@@ -306,17 +306,18 @@ class OkHttpFollowRedirectsTest extends AbstractProtocolTest {
                 "relative Location resolves against the last request URL");
     }
 
-    /** Intermediate hops must not leave DNS timing entries behind. */
+    /** Intermediate hops must not leave connection stats entries behind. */
     @Test
     void dnsEntriesAreCleanedForEveryHop() throws Exception {
         HttpProtocol protocol = protocol(config());
         protocol.getProtocolOutput("http://127.0.0.1:" + HTTP_PORT + "/start", new Metadata());
-        java.lang.reflect.Field field = HttpProtocol.class.getDeclaredField("DNStimes");
+        java.lang.reflect.Field field = HttpProtocol.class.getDeclaredField("connectionStats");
         field.setAccessible(true);
-        java.util.Map<?, ?> dnsTimes = (java.util.Map<?, ?>) field.get(protocol);
+        java.util.Map<?, ?> stats = (java.util.Map<?, ?>) field.get(protocol);
         protocol.cleanup();
         Assertions.assertTrue(
-                dnsTimes.isEmpty(), "every hop's DNS entry is cleaned up, not just the final one");
+                stats.isEmpty(),
+                "every hop's connection stats entry is cleaned up, not just the final one");
     }
 
     static volatile int otherPort;
