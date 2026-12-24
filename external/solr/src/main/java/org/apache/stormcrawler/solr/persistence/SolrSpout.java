@@ -55,8 +55,10 @@ public class SolrSpout extends AbstractQueryingSpout {
 
     private static final String SolrDiversityFieldParam = "solr.status.bucket.field";
     private static final String SolrDiversityBucketParam = "solr.status.bucket.maxsize";
+    private static final String SolrMaxBucketsParam = "solr.status.max.buckets";
     private static final String SolrMetadataPrefix = "solr.status.metadata.prefix";
     private static final String SolrMaxResultsParam = "solr.status.max.results";
+    private static final String SolrMaxUrlsPerBucketParam = "solr.status.max.urls.per.bucket";
 
     private static final String SolrShardsParamName = Constants.PARAMPREFIX + "%s.routing.shards";
 
@@ -66,7 +68,7 @@ public class SolrSpout extends AbstractQueryingSpout {
 
     private SolrConnection connection;
 
-    private int maxNumResults = 10;
+    private int maxUrlsPerBucket = 10;
 
     private int lastStartOffset = 0;
 
@@ -74,7 +76,7 @@ public class SolrSpout extends AbstractQueryingSpout {
 
     private String diversityField = null;
 
-    private int diversityBucketSize = 0;
+    private int maxBuckets = 0;
 
     private String mdPrefix;
 
@@ -102,13 +104,11 @@ public class SolrSpout extends AbstractQueryingSpout {
         }
 
         diversityField = ConfUtils.getString(stormConf, SolrDiversityFieldParam);
-        diversityBucketSize = ConfUtils.getInt(stormConf, SolrDiversityBucketParam, 5);
-        // the results have the first hit separate from the expansions
-        diversityBucketSize--;
+        maxBuckets = resolveMaxBuckets(stormConf);
 
         mdPrefix = ConfUtils.getString(stormConf, SolrMetadataPrefix, "metadata");
 
-        maxNumResults = ConfUtils.getInt(stormConf, SolrMaxResultsParam, 10);
+        maxUrlsPerBucket = resolveMaxUrlsPerBucket(stormConf);
 
         try {
             connection = SolrConnection.getConnection(stormConf, BOLT_TYPE);
@@ -116,6 +116,40 @@ public class SolrSpout extends AbstractQueryingSpout {
             LOG.error("Can't connect to Solr: {}", e);
             throw new RuntimeException(e);
         }
+    }
+
+    /**
+     * Resolves the number of host groups (buckets) per query. The deprecated {@code
+     * solr.status.bucket.maxsize} counts the first hit of every group separately, hence the {@code
+     * - 1} when falling back to it.
+     */
+    static int resolveMaxBuckets(Map<String, Object> stormConf) {
+        if (stormConf.containsKey(SolrMaxBucketsParam)) {
+            return ConfUtils.getInt(stormConf, SolrMaxBucketsParam, 10);
+        }
+        if (stormConf.containsKey(SolrDiversityBucketParam)) {
+            LOG.warn(
+                    "Configuration {} is deprecated, use {} instead",
+                    SolrDiversityBucketParam,
+                    SolrMaxBucketsParam);
+            return ConfUtils.getInt(stormConf, SolrDiversityBucketParam, 5) - 1;
+        }
+        // preserve the previous default (5 - 1)
+        return 4;
+    }
+
+    static int resolveMaxUrlsPerBucket(Map<String, Object> stormConf) {
+        if (stormConf.containsKey(SolrMaxUrlsPerBucketParam)) {
+            return ConfUtils.getInt(stormConf, SolrMaxUrlsPerBucketParam, 10);
+        }
+        if (stormConf.containsKey(SolrMaxResultsParam)) {
+            LOG.warn(
+                    "Configuration {} is deprecated, use {} instead",
+                    SolrMaxResultsParam,
+                    SolrMaxUrlsPerBucketParam);
+            return ConfUtils.getInt(stormConf, SolrMaxResultsParam, 10);
+        }
+        return 10;
     }
 
     @Override
@@ -162,20 +196,19 @@ public class SolrSpout extends AbstractQueryingSpout {
             query.setParam("shards", "shard" + shardID);
         }
 
-        if (StringUtils.isNotBlank(diversityField) && diversityBucketSize > 0) {
+        if (StringUtils.isNotBlank(diversityField) && maxBuckets > 0) {
             String[] diversityFields = diversityField.split(",");
             query.setStart(0)
-                    .setRows(diversityBucketSize)
-                    .set("indent", "true")
+                    .setRows(maxBuckets)
                     .set("group", "true")
-                    .set("group.limit", this.maxNumResults)
+                    .set("group.limit", this.maxUrlsPerBucket)
                     .set("group.sort", "nextFetchDate asc")
                     .set("group.offset", lastStartOffset);
             for (String groupField : diversityFields) {
                 query.set("group.field", groupField);
             }
         } else {
-            query.setStart(lastStartOffset).setRows(this.maxNumResults);
+            query.setStart(lastStartOffset).setRows(this.maxUrlsPerBucket);
         }
 
         LOG.debug("QUERY => {}", query);
