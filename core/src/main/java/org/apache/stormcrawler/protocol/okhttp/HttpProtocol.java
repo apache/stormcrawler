@@ -1054,9 +1054,9 @@ public class HttpProtocol extends AbstractHttpProtocol {
      * Reports what the call spent getting its connection. The fetcher bolts average every value
      * under the {@code metrics.} prefix per document, so the mean of {@code connection.reused},
      * which is 1 or 0, is the share of fetches served by a connection from the pool. The DNS and
-     * TLS times are only there for a fetch which resolved the host or opened a TLS connection.
-     * With http.allow.redirects on: a redirect to the same host comes back as connection.reused=1
-     * even when the pool was empty, since only the last hop is reported.
+     * TLS times are only there for a fetch which resolved the host or opened a TLS connection. With
+     * http.allow.redirects on: a redirect to the same host comes back as connection.reused=1 even
+     * when the pool was empty, since only the last hop is reported.
      */
     private static void addConnectionMetrics(
             Metadata metadata, ConnectionEventListener.ConnectionStats stats) {
